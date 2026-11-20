@@ -1,0 +1,41 @@
+# OCX – Open Consultation Exchange
+
+OCX is a vendor-neutral format and protocol for exchanging statements, sections, responses and attachments between the systems involved in consultation and approval procedures: authorities, project sponsors, participation platforms and pre-processing services.
+
+**Status: 0.1 draft, not published.** Versions `0.x` may break compatibility. Licence and governance are decided before 1.0.
+
+## Contents
+
+| Path | Content |
+|---|---|
+| [`spec/ocx.md`](spec/ocx.md) | Specification: terms, conventions, delivery lifecycle, processing rules, modules |
+| [`schemas/0.1/`](schemas/0.1/) | JSON Schemas (draft 2020-12): `manifest`, `entries`, `delivery`, `problem`, `common`, `modules/tags` |
+| [`openapi/ocx-intake-0.1.yaml`](openapi/ocx-intake-0.1.yaml) | Intake API of a receiving system (OpenAPI 3.1) |
+| [`examples/0.1/`](examples/0.1/) | Synthetic example deliveries |
+| [`tools/check-delivery.mjs`](tools/check-delivery.mjs) | Conformance check for deliveries on disk |
+
+## In short
+
+A sending system opens a delivery for an existing procedure of the receiving system, uploads attachments and the entries document, and calls `complete`. The receiver processes the delivery asynchronously and reports a result for every entry.
+
+Two kinds of entries:
+
+- `statement` creates a statement (with sections, response, tags, attachments). It is skipped if the sender's id already exists in the procedure.
+- `response` overwrites the response of a statement that already exists in the receiving system.
+
+## Examples
+
+- [`statements-with-sections`](examples/0.1/statements-with-sections/): a pre-processing service delivers split and tagged statements with their PDFs.
+- [`responses-roundtrip`](examples/0.1/responses-roundtrip/): statements exported from a participation system were assessed elsewhere; the responses go back to the original procedure, and one statement that only arrived in the assessing system is created.
+
+All example data is synthetic.
+
+## Checks
+
+```bash
+npm install
+npm test          # example deliveries against schemas and cross-document rules, OpenAPI lint
+node tools/check-delivery.mjs path/to/delivery   # check your own delivery folder
+```
+
+A delivery folder holds `manifest.json`, `entries-<n>.json`, optional `delivery-*.json` status documents and `attachments/<id>/<filename>`.

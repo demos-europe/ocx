@@ -1,0 +1,244 @@
+openapi: 3.1.0
+info:
+  title: OCX Intake API
+  version: "0.1"
+  summary: Receiving side of the Open Consultation Exchange.
+  description: |
+    A sending system delivers statements, sections, responses and attachments into an existing
+    procedure of a receiving system. A delivery is opened with a manifest, filled with attachments
+    and one or more parts of the entries document, and closed with `complete`. Processing is
+    asynchronous; the delivery status reports the outcome per entry.
+
+    Draft, version 0.x: breaking changes are possible. See `spec/ocx.md` for the normative rules.
+servers:
+  - url: "https://{host}/{basePath}"
+    description: Receiving system. The base path is chosen by the implementation.
+    variables:
+      host:
+        default: receiver.example
+      basePath:
+        default: ocx/v0
+security:
+  - bearerAuth: []
+tags:
+  - name: Delivery
+    description: Open, fill, complete and inspect a delivery.
+paths:
+  /procedures/{procedureId}/deliveries:
+    parameters:
+      - $ref: "#/components/parameters/procedureId"
+    post:
+      tags: [Delivery]
+      operationId: openDelivery
+      summary: Open a delivery
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/0.1/manifest.schema.json"
+            examples:
+              ewmServices:
+                externalValue: ../examples/0.1/statements-with-sections/manifest.json
+      responses:
+        "201":
+          description: Delivery opened.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "200":
+          description: A delivery with the same Idempotency-Key already exists; it is returned unchanged.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /deliveries/{deliveryId}:
+    parameters:
+      - $ref: "#/components/parameters/deliveryId"
+    get:
+      tags: [Delivery]
+      operationId: getDelivery
+      summary: Delivery status and per-entry results
+      responses:
+        "200":
+          description: Current status.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Delivery]
+      operationId: abortDelivery
+      summary: Abort an open delivery
+      description: Discards uploaded parts and attachments. Repeatable. A delivery that is already queued or processed cannot be aborted (409).
+      responses:
+        "204": { description: Aborted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /deliveries/{deliveryId}/attachments/{attachmentId}:
+    parameters:
+      - $ref: "#/components/parameters/deliveryId"
+      - name: attachmentId
+        in: path
+        required: true
+        description: Id announced in the manifest.
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Delivery]
+      operationId: uploadAttachment
+      summary: Upload one attachment
+      parameters:
+        - $ref: "#/components/parameters/contentDigest"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, contentMediaType: application/octet-stream }
+          "*/*":
+            schema: { type: string }
+      responses:
+        "201":
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "200":
+          description: Identical content was already stored.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /deliveries/{deliveryId}/entries/{part}:
+    parameters:
+      - $ref: "#/components/parameters/deliveryId"
+      - name: part
+        in: path
+        required: true
+        description: Part index, 1-based, must match `part.index` in the body.
+        schema: { type: integer, minimum: 1 }
+    put:
+      tags: [Delivery]
+      operationId: uploadEntries
+      summary: Upload one part of the entries document
+      parameters:
+        - $ref: "#/components/parameters/contentDigest"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/0.1/entries.schema.json" }
+            examples:
+              ewmServices:
+                externalValue: ../examples/0.1/statements-with-sections/entries-1.json
+              responses:
+                externalValue: ../examples/0.1/responses-roundtrip/entries-1.json
+      responses:
+        "201":
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "200":
+          description: Identical content was already stored.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /deliveries/{deliveryId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/deliveryId"
+    post:
+      tags: [Delivery]
+      operationId: completeDelivery
+      summary: Close the delivery and start processing
+      description: |
+        Checks that all announced parts and attachments are present and that their digests match the
+        manifest. On success the delivery is queued and processed asynchronously. Repeatable: calling
+        it again on a queued or processed delivery returns its status.
+      responses:
+        "202":
+          description: Queued for processing.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "200":
+          description: Already queued or processed.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/delivery.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token issued by the operator of the receiving system. It identifies the sending organisation and limits access to that organisation's procedures.
+  parameters:
+    procedureId:
+      name: procedureId
+      in: path
+      required: true
+      description: Identifier of the procedure in the receiving system.
+      schema: { type: string, minLength: 1 }
+    deliveryId:
+      name: deliveryId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chosen by the sender. Repeating `openDelivery` with the same key returns the same delivery.
+      schema: { type: string, minLength: 1, maxLength: 255 }
+    contentDigest:
+      name: Content-Digest
+      in: header
+      required: true
+      description: RFC 9530 digest of the body, e.g. `sha-256=:<base64>:`.
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: Missing or invalid token.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schemas/0.1/problem.schema.json" }
+    NotFound:
+      description: Unknown procedure or delivery, or not accessible with this token. Both cases are indistinguishable.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schemas/0.1/problem.schema.json" }
+    Conflict:
+      description: Different content under an id that already has content, or operation not allowed in the current status.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schemas/0.1/problem.schema.json" }
+    TooLarge:
+      description: Body exceeds the receiver's limit. Split the entries document into more parts.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schemas/0.1/problem.schema.json" }
+    Unprocessable:
+      description: Schema violation, digest mismatch, unsupported required module, or incomplete delivery on `complete`.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schemas/0.1/problem.schema.json" }

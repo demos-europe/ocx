@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demos-europe.github.io/ocx/schemas/0.1/manifest.schema.json",
+  "title": "OCX 0.1 delivery manifest",
+  "description": "Body of 'open delivery'. Announces everything the delivery will contain so the receiver can check completeness on 'complete'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ocxVersion", "modules", "sender", "createdAt", "containsPersonalData", "counts", "attachments", "extensions"],
+  "properties": {
+    "ocxVersion": { "$ref": "common.schema.json#/$defs/ocxVersion" },
+    "modules": { "$ref": "common.schema.json#/$defs/modules" },
+    "sender": { "$ref": "common.schema.json#/$defs/sender" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "containsPersonalData": { "type": "boolean" },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entries", "parts", "attachments"],
+      "properties": {
+        "entries": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of entries over all parts of the entries document."
+        },
+        "parts": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of parts the entries document is split into."
+        },
+        "attachments": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "attachments": {
+      "type": "array",
+      "description": "Every file that will be uploaded in this delivery.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "filename", "mediaType", "size", "sha256"],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/uuid",
+            "description": "Chosen by the sender, unique within the delivery."
+          },
+          "filename": { "$ref": "common.schema.json#/$defs/text" },
+          "mediaType": { "$ref": "common.schema.json#/$defs/text" },
+          "size": { "type": "integer", "minimum": 0 },
+          "sha256": { "$ref": "common.schema.json#/$defs/sha256" }
+        }
+      }
+    },
+    "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+  }
+}

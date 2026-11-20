@@ -1,0 +1,25 @@
+{
+  "ocxVersion": "0.1",
+  "modules": [],
+  "sender": {
+    "system": "demosplan",
+    "instance": "https://sender.example"
+  },
+  "createdAt": "2026-11-20T11:00:00+01:00",
+  "containsPersonalData": true,
+  "counts": {
+    "entries": 3,
+    "parts": 1,
+    "attachments": 1
+  },
+  "attachments": [
+    {
+      "id": "d8e0f2a4-3b5c-4d7e-9f1a-2b4c6d8e0f44",
+      "filename": "Stellungnahme-Direkteingang.pdf",
+      "mediaType": "application/pdf",
+      "size": 603,
+      "sha256": "2422c59a568b2dee82e2a58df60cc3d984f45224778a5144ed7ed0cc2f2eccdc"
+    }
+  ],
+  "extensions": {}
+}

@@ -1,0 +1,130 @@
+# Open Consultation Exchange (OCX) 0.1
+
+Status: draft. Versions `0.x` may contain breaking changes. Not yet published.
+
+The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be interpreted as described in RFC 2119.
+
+## 1. Purpose and scope
+
+OCX is a vendor-neutral format and protocol for exchanging the content of consultation and approval procedures between systems. Typical parties are approval authorities, project sponsors, the systems that run public participation, and the service providers that pre-process or evaluate statements.
+
+OCX 0.1 covers one use case: a **sending system** delivers statements, their sections, responses and attachments into an **existing procedure** of a **receiving system**. Creating procedures, reading data back and archive packages are out of scope for 0.1. They are expected as later modules or protocol parts.
+
+## 2. Terms
+
+| Term | Meaning |
+|---|---|
+| Procedure | A consultation or approval procedure in the receiving system, addressed by its identifier. |
+| Statement | A submission by a person or organisation, with its text, submitter and attachments. |
+| Section | A part of a statement, created when a statement is split for assessment. Sections are ordered. |
+| Response | The processing authority's reply to a statement or section (German: "Erwiderung", "Abwägung"). |
+| Attachment | A file belonging to a statement. The `original` is the statement as submitted (e.g. the PDF). |
+| Delivery | One transfer from a sender into one procedure: a manifest, attachments and entries, closed by `complete`. |
+| Entry | One unit of work inside a delivery: a `statement` entry (create) or a `response` entry (update a response). |
+| Sender id | Identifier of an object in the sending system (`senderId`). |
+| Receiver id | Identifier of an object in the receiving system (`receiverId`, `targetId`). |
+
+## 3. General conventions
+
+- Documents are JSON (RFC 8259), UTF-8.
+- **Every property defined by the schema is present.** A missing value is `null`, an empty list is `[]`. Empty strings MUST NOT occur. This keeps documents self-describing and makes "unknown" distinguishable from "not sent".
+- Core objects do not allow undeclared properties. Additional data goes into `extensions` (section 8).
+- Timestamps are RFC 3339 with time zone offset.
+- Identifiers chosen by a sender are UUIDs. Identifiers of the receiving system (procedure, statement) are opaque strings; for 0.1 statement identifiers are UUIDs.
+
+### Rich text
+
+Properties of type `html` contain an HTML fragment limited to:
+
+`p`, `br`, `strong`, `b`, `em`, `i`, `u`, `s`, `sub`, `sup`, `ul`, `ol`, `li`, `table`, `thead`, `tbody`, `tr`, `th`, `td`, `caption`, `a` (attribute `href` with `http`, `https` or `mailto`), `img` (attributes `src`, `alt`).
+
+- `img/@src` MUST be `attachment:<id>`, referencing an attachment announced in the manifest. External image sources are not allowed.
+- Receivers MUST sanitise rich text and MAY drop elements outside this subset. Senders SHOULD NOT rely on anything beyond it.
+
+## 4. Roles and security
+
+- The receiving system issues a bearer token to the sending organisation. A token gives access to the procedures of that organisation only. How tokens are issued is up to the receiver.
+- Requests for procedures or deliveries outside the token's scope MUST be answered with `404`, indistinguishable from "does not exist".
+- Transport is HTTPS only.
+- Deliveries usually contain personal data (`containsPersonalData`). Receivers SHOULD NOT write request bodies to logs. `detail` texts in results MUST NOT contain statement content.
+
+## 5. Delivery lifecycle
+
+```
+sender                                               receiver
+  POST /procedures/{procedureId}/deliveries   ──►   201 delivery (status open)
+  PUT  /deliveries/{id}/attachments/{attId}   ──►   201 per attachment (any order, may be parallel)
+  PUT  /deliveries/{id}/entries/{part}        ──►   201 per part
+  POST /deliveries/{id}/complete              ──►   202 queued   |  422 incomplete
+  GET  /deliveries/{id}                       ──►   200 queued / processing / done (+ results)
+```
+
+1. **Open.** The manifest announces counts, all attachments with size and SHA-256, the modules used, and the sender. `Idempotency-Key` makes opening repeatable.
+2. **Fill.** Attachments and parts of the entries document are uploaded individually, each with an RFC 9530 `Content-Digest`. Re-sending identical content returns `200`; different content under the same id returns `409`. Receivers announce their size limit by answering `413`; senders then use more, smaller parts.
+3. **Complete.** The receiver checks that every announced part and attachment is present and matches the manifest. If something is missing it answers `422` with `missingParts` / `missingAttachments`; the delivery stays open. Otherwise it queues the delivery (`202`).
+4. **Process.** Processing is asynchronous. Each entry is processed on its own: a failing entry MUST NOT prevent the others (no all-or-nothing).
+5. **Result.** When `status` is `done`, `results` holds exactly one result per entry.
+6. **Abort.** An open delivery can be discarded with `DELETE`. Receivers SHOULD discard deliveries that stay open for more than 7 days.
+
+A sender that loses track of a delivery (timeout, restart) reads its state with `GET` and continues with what is missing.
+
+## 6. Entries
+
+### 6.1 `statement` entry: create
+
+- The receiver creates the statement in the procedure, with submitter, attachments, sections and response.
+- If a statement with the same `senderId` already exists in the procedure, the entry is **skipped** (`skipped` / `already_exists`) and the result carries the existing `receiverId`. OCX 0.1 never modifies or deletes existing statements through a `statement` entry.
+- A statement has at most one attachment with role `original`.
+- `sections` are ordered by `order`. If a statement is not split, `sections` is `[]`.
+- The `receiverId` in the result is the identifier a later `response` entry uses as `targetId`.
+
+### 6.2 `response` entry: set the response
+
+- The receiver sets the response of the statement `targetId` in the procedure and **overwrites** any existing response. Receivers SHOULD keep a version history.
+- `targetId` comes from an earlier result (`receiverId`) or from an earlier export of the receiving system that carried its identifiers.
+- Outcomes: `updated`; `failed` with `unknown_target`, `foreign_procedure` (the statement belongs to a different procedure) or `target_not_updatable` (e.g. deleted or moved); `skipped` with `empty_response` if the sanitised response is empty.
+
+### 6.3 Within a delivery
+
+- A `senderId` MUST occur at most once per delivery. A receiver answers repeated ones with `skipped` / `duplicate_in_delivery`.
+- Attachments announced in the manifest MUST be referenced by at least one statement entry.
+
+## 7. Results
+
+| outcome | reason | receiverId |
+|---|---|---|
+| `created` | `null` | new statement |
+| `updated` | `null` | target statement |
+| `skipped` | `already_exists`, `duplicate_in_delivery`, `empty_response` | existing statement if known |
+| `failed` | `unknown_target`, `foreign_procedure`, `target_not_updatable`, `invalid_entry`, `attachment_missing`, `not_permitted`, `internal_error` | `null` or target |
+
+`not_permitted` means the token may not perform this kind of entry in this procedure (e.g. a token that may create statements but not set responses).
+
+## 8. Modules and extensions
+
+OCX consists of a **core** and **modules**. 0.1 defines one module, `tags`.
+
+- A document declares the modules it uses in `modules` with `id`, `version` and `required`.
+- A receiver that does not support a module declared with `required: true` MUST reject the delivery on opening (`422`, `unsupportedModules`). Modules with `required: false` MAY be ignored.
+- Properties that belong to a module (e.g. `tags`) MUST be `[]` or `null` when the module is not declared.
+- Unqualified module ids (`tags`) are reserved for OCX. Publishers use qualified ids (`de.example.something`).
+- `extensions` holds publisher-specific data under reverse-DNS keys (`de.example.customFields`). Receivers MUST ignore keys they do not understand. Extensions MUST NOT change the meaning of core properties.
+
+### Module `tags` 0.1
+
+- Tags are attached to statements and sections as a list of `{ title, category, centralId }`.
+- A tag is identified by `title` within `category`. A receiver creates tags it does not know.
+- `centralId` is reserved for identifiers from a central catalogue (e.g. of an authority); `null` otherwise.
+
+## 9. Versioning
+
+- `ocxVersion` is `major.minor`. In `0.x` every minor version may break compatibility. From `1.0` on, minor versions are backwards compatible and breaking changes need a new major version.
+- Modules are versioned independently.
+- Schemas carry their version in their `$id`. The `$id` base `https://demos-europe.github.io/ocx/` is provisional until publication.
+
+## 10. Open for later versions
+
+- Updating statements and sections beyond the response.
+- Reading back procedures available to a token (e.g. to choose a target procedure).
+- Modules: location, archive packages, custom fields, commitments, richer tag catalogues.
+- Licence, governance and the publishing organisation (with 1.0).

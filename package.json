@@ -1,0 +1,16 @@
+{
+  "name": "ocx",
+  "private": true,
+  "description": "Open Consultation Exchange: schemas, OpenAPI and conformance checks",
+  "type": "module",
+  "scripts": {
+    "check": "node tools/check-delivery.mjs",
+    "lint:openapi": "redocly lint openapi/ocx-intake-0.1.yaml",
+    "test": "npm run check && npm run lint:openapi"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^1.34.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

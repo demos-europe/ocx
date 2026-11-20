@@ -1,0 +1,39 @@
+{
+  "deliveryId": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a",
+  "procedureId": "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d",
+  "status": "done",
+  "missingParts": [],
+  "missingAttachments": [],
+  "counts": {
+    "created": 2,
+    "updated": 0,
+    "skipped": 1,
+    "failed": 0
+  },
+  "results": [
+    {
+      "senderId": "0a6f3c1e-7d2b-4e9a-b5c4-1f8e2d3a4b55",
+      "outcome": "created",
+      "reason": null,
+      "receiverId": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+      "receiptNumber": "M101",
+      "detail": null
+    },
+    {
+      "senderId": "1b7a4d2f-8e3c-4fab-86d5-2a9f3e4b5c88",
+      "outcome": "created",
+      "reason": null,
+      "receiverId": "f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c",
+      "receiptNumber": "M102",
+      "detail": null
+    },
+    {
+      "senderId": "2c8b5e3a-9f4d-4a0b-97e6-3b0a4f5c6d00",
+      "outcome": "skipped",
+      "reason": "already_exists",
+      "receiverId": "a3b4c5d6-e7f8-4a9b-8c1d-2e3f4a5b6c7d",
+      "receiptNumber": "M087",
+      "detail": null
+    }
+  ]
+}

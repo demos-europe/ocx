@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demos-europe.github.io/ocx/schemas/0.1/modules/tags.schema.json",
+  "title": "OCX module 'tags' 0.1",
+  "description": "Keywords attached to statements and sections. Tags are identified by title within their category. A receiver creates tags it does not know yet.",
+  "$defs": {
+    "tag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "category", "centralId"],
+      "properties": {
+        "title": { "$ref": "../common.schema.json#/$defs/text" },
+        "category": {
+          "$ref": "../common.schema.json#/$defs/nullableText",
+          "description": "Grouping of tags (e.g. a topic). null if the sender has no categories."
+        },
+        "centralId": {
+          "$ref": "../common.schema.json#/$defs/nullableText",
+          "description": "Identifier assigned by a central authority catalogue, null if none."
+        }
+      }
+    },
+    "tagList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/tag" }
+    }
+  }
+}

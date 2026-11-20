@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demos-europe.github.io/ocx/schemas/0.1/common.schema.json",
+  "title": "OCX 0.1 shared definitions",
+  "description": "Every property is always present. A missing value is null, an empty list is []. Empty strings never occur.",
+  "$defs": {
+    "ocxVersion": {
+      "const": "0.1"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "nullableUuid": {
+      "anyOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nullableText": {
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "html": {
+      "type": "string",
+      "minLength": 1,
+      "description": "HTML fragment restricted to the OCX HTML subset (spec/ocx.md, section 'Rich text')."
+    },
+    "nullableHtml": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "HTML fragment restricted to the OCX HTML subset, null if absent."
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nullableDateTime": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lower-case hex SHA-256 digest."
+    },
+    "moduleDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "required"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$",
+          "description": "Module id. Unqualified ids (e.g. 'tags') are OCX modules, qualified ids (e.g. 'de.example.custom') are publisher modules."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "If true, a receiver that does not support this module MUST reject the delivery."
+        }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/moduleDeclaration" },
+      "uniqueItems": true
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Publisher-specific data. Keys are reverse-DNS names of the publisher (e.g. 'de.demos-plan.customFields'). Receivers ignore keys they do not understand.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+(\\.[A-Za-z0-9]+)*$"
+      }
+    },
+    "sender": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "instance"],
+      "properties": {
+        "system": {
+          "$ref": "#/$defs/text",
+          "description": "Name of the sending software, e.g. 'demosplan'."
+        },
+        "instance": {
+          "$ref": "#/$defs/nullableText",
+          "description": "Identifier of the sending installation, e.g. its base URL."
+        }
+      }
+    }
+  }
+}

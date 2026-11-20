@@ -1,0 +1,45 @@
+{
+  "ocxVersion": "0.1",
+  "modules": [
+    {
+      "id": "tags",
+      "version": "0.1",
+      "required": true
+    }
+  ],
+  "sender": {
+    "system": "Beispiel-Vorverarbeitung",
+    "instance": null
+  },
+  "createdAt": "2026-11-20T10:00:00+01:00",
+  "containsPersonalData": true,
+  "counts": {
+    "entries": 3,
+    "parts": 1,
+    "attachments": 3
+  },
+  "attachments": [
+    {
+      "id": "3f1c2a7e-5b0d-4c8e-9a61-0d2e4b7f8a11",
+      "filename": "Stellungnahme-Muster.pdf",
+      "mediaType": "application/pdf",
+      "size": 603,
+      "sha256": "8dff08104260d9ccf295f4e744bd527a577a55cefc8402571c5c41b6c1fbe595"
+    },
+    {
+      "id": "8b4e6d20-1c3f-4a5b-8e7d-2f9a0c1b3d22",
+      "filename": "Anlage-Laermkarte.pdf",
+      "mediaType": "application/pdf",
+      "size": 594,
+      "sha256": "c3cae3f361100b1ffe0a2f1f6663a8fbb6fb2223ee53a48f8758e475b9eedf58"
+    },
+    {
+      "id": "c7d9e1f3-2a4b-4c6d-8e0f-1a3b5c7d9e33",
+      "filename": "Stellungnahme-Verband.pdf",
+      "mediaType": "application/pdf",
+      "size": 603,
+      "sha256": "2028b4d4f69ec5d785200ee5dbae481105f6b4770f14736d6518375aa8ccbe1d"
+    }
+  ],
+  "extensions": {}
+}

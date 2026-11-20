@@ -1,0 +1,60 @@
+{
+  "ocxVersion": "0.1",
+  "part": {
+    "index": 1,
+    "total": 1
+  },
+  "entries": [
+    {
+      "kind": "response",
+      "senderId": "3d9c6f4b-0a5e-4b1c-a8f7-4c1b5a6d7e11",
+      "targetId": "b4c5d6e7-f8a9-4b0c-9d2e-3f4a5b6c7d8e",
+      "response": "<p><strong>1</strong></p><p>Die Trasse wurde im Variantenvergleich geprüft; die gewählte Variante ist vorzugswürdig.</p><p><strong>2</strong></p><p>Eine Umleitung wird im Bauablaufplan festgelegt.</p>",
+      "extensions": {}
+    },
+    {
+      "kind": "response",
+      "senderId": "4e0d7a5c-1b6f-4c2d-b9a8-5d2c6b7e8f22",
+      "targetId": "c5d6e7f8-a9b0-4c1d-8e3f-4a5b6c7d8e9f",
+      "response": "<p><strong>1</strong></p><p>Der Hinweis wird berücksichtigt.</p>",
+      "extensions": {}
+    },
+    {
+      "kind": "statement",
+      "senderId": "5f1e8b6d-2c7a-4d3e-8a9b-6e3d7c8f9a33",
+      "receiptNumber": "M240",
+      "submittedAt": "2026-10-12T11:30:00+02:00",
+      "authoredAt": null,
+      "text": "<p>Die Zufahrt zum Gewerbegebiet muss während der Bauzeit erhalten bleiben.</p>",
+      "submitter": {
+        "type": "organisation",
+        "name": "Beispiel GmbH",
+        "authorName": null,
+        "organisation": "Beispiel GmbH",
+        "department": null,
+        "email": null,
+        "street": null,
+        "houseNumber": null,
+        "postalCode": null,
+        "city": "Musterstadt"
+      },
+      "supporterCount": 0,
+      "planningReference": {
+        "documentCategory": null,
+        "document": null,
+        "paragraph": null
+      },
+      "note": null,
+      "attachments": [
+        {
+          "id": "d8e0f2a4-3b5c-4d7e-9f1a-2b4c6d8e0f44",
+          "role": "original"
+        }
+      ],
+      "sections": [],
+      "response": "<p><strong>1</strong></p><p>Die Zufahrt bleibt über eine Behelfsumfahrung erhalten.</p>",
+      "tags": [],
+      "extensions": {}
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demos-europe.github.io/ocx/schemas/0.1/problem.schema.json",
+  "title": "OCX 0.1 problem details",
+  "description": "Error body, application/problem+json (RFC 9457) with OCX members.",
+  "type": "object",
+  "required": ["type", "title", "status"],
+  "properties": {
+    "type": { "type": "string", "format": "uri-reference" },
+    "title": { "type": "string", "minLength": 1 },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string", "minLength": 1 },
+    "instance": { "type": "string", "minLength": 1 },
+    "missingParts": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "missingAttachments": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/uuid" }
+    },
+    "unsupportedModules": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "violations": {
+      "type": "array",
+      "description": "Schema violations, as JSON Pointer + message.",
+      "items": {
+        "type": "object",
+        "required": ["pointer", "message"],
+        "properties": {
+          "pointer": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  }
+}

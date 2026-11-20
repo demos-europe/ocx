@@ -1,0 +1,7 @@
+extends:
+  - recommended
+rules:
+  # The licence is decided before 1.0 (see README).
+  info-license: off
+  # receiver.example is the intended placeholder host.
+  no-server-example.com: off

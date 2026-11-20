@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demos-europe.github.io/ocx/schemas/0.1/entries.schema.json",
+  "title": "OCX 0.1 entries document (one part)",
+  "description": "Body of 'upload entries'. A delivery's entries may be split into several parts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ocxVersion", "part", "entries"],
+  "properties": {
+    "ocxVersion": { "$ref": "common.schema.json#/$defs/ocxVersion" },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "total"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "total": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "enum": ["statement", "response"] } },
+        "discriminator": { "propertyName": "kind" },
+        "oneOf": [
+          { "$ref": "#/$defs/statementEntry" },
+          { "$ref": "#/$defs/responseEntry" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "statementEntry": {
+      "type": "object",
+      "description": "Creates a statement in the receiving procedure. Skipped if a statement with the same senderId already exists there.",
+      "additionalProperties": false,
+      "required": [
+        "kind", "senderId", "receiptNumber", "submittedAt", "authoredAt", "text", "submitter",
+        "supporterCount", "planningReference", "note", "attachments", "sections", "response", "tags", "extensions"
+      ],
+      "properties": {
+        "kind": { "const": "statement" },
+        "senderId": {
+          "$ref": "common.schema.json#/$defs/uuid",
+          "description": "Identifier of the statement in the sending system. Used for de-duplication and in the result."
+        },
+        "receiptNumber": {
+          "$ref": "common.schema.json#/$defs/nullableText",
+          "description": "Human-readable receipt number assigned on intake, null if none."
+        },
+        "submittedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+        "authoredAt": { "$ref": "common.schema.json#/$defs/nullableDateTime" },
+        "text": { "$ref": "common.schema.json#/$defs/html" },
+        "submitter": { "$ref": "#/$defs/submitter" },
+        "supporterCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of additional anonymous supporters (co-signers)."
+        },
+        "planningReference": { "$ref": "#/$defs/planningReference" },
+        "note": {
+          "$ref": "common.schema.json#/$defs/nullableHtml",
+          "description": "Internal note of the processing authority, not visible to the submitter."
+        },
+        "attachments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/attachmentRef" }
+        },
+        "sections": {
+          "type": "array",
+          "description": "Sections the statement was split into, in order. Empty if not split.",
+          "items": { "$ref": "#/$defs/section" }
+        },
+        "response": {
+          "$ref": "common.schema.json#/$defs/nullableHtml",
+          "description": "Response of the processing authority to the statement as a whole."
+        },
+        "tags": {
+          "$ref": "modules/tags.schema.json#/$defs/tagList",
+          "description": "Module 'tags'. Must be [] unless the module is declared."
+        },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      }
+    },
+    "responseEntry": {
+      "type": "object",
+      "description": "Sets (overwrites) the response of a statement that already exists in the receiving procedure.",
+      "additionalProperties": false,
+      "required": ["kind", "senderId", "targetId", "response", "extensions"],
+      "properties": {
+        "kind": { "const": "response" },
+        "senderId": {
+          "$ref": "common.schema.json#/$defs/uuid",
+          "description": "Identifier of the corresponding statement in the sending system."
+        },
+        "targetId": {
+          "$ref": "common.schema.json#/$defs/uuid",
+          "description": "Identifier of the statement in the receiving system, as returned in an earlier result or carried over by an earlier export."
+        },
+        "response": { "$ref": "common.schema.json#/$defs/html" },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      }
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["senderId", "number", "order", "text", "response", "tags", "extensions"],
+      "properties": {
+        "senderId": { "$ref": "common.schema.json#/$defs/nullableUuid" },
+        "number": {
+          "$ref": "common.schema.json#/$defs/nullableText",
+          "description": "Human-readable section number, null if none."
+        },
+        "order": { "type": "integer", "minimum": 1 },
+        "text": { "$ref": "common.schema.json#/$defs/html" },
+        "response": { "$ref": "common.schema.json#/$defs/nullableHtml" },
+        "tags": {
+          "$ref": "modules/tags.schema.json#/$defs/tagList",
+          "description": "Module 'tags'. Must be [] unless the module is declared."
+        },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      }
+    },
+    "submitter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "name", "authorName", "organisation", "department", "email", "street", "houseNumber", "postalCode", "city"],
+      "properties": {
+        "type": {
+          "enum": ["person", "organisation", "anonymous"],
+          "description": "'anonymous' means personal fields are null by intent."
+        },
+        "name": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "authorName": {
+          "$ref": "common.schema.json#/$defs/nullableText",
+          "description": "Author if different from the submitter (e.g. a person writing on behalf of an organisation)."
+        },
+        "organisation": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "department": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "email": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "street": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "houseNumber": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "postalCode": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "city": { "$ref": "common.schema.json#/$defs/nullableText" }
+      }
+    },
+    "planningReference": {
+      "type": "object",
+      "description": "The planning document the statement refers to, by title.",
+      "additionalProperties": false,
+      "required": ["documentCategory", "document", "paragraph"],
+      "properties": {
+        "documentCategory": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "document": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "paragraph": { "$ref": "common.schema.json#/$defs/nullableText" }
+      }
+    },
+    "attachmentRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role"],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/uuid",
+          "description": "Id of an attachment announced in the manifest."
+        },
+        "role": {
+          "enum": ["original", "attachment"],
+          "description": "'original' is the statement as submitted (e.g. the PDF), at most one per statement."
+        }
+      }
+    }
+  }
+}
