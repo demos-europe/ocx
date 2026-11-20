@@ -23,6 +23,16 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "unsupportedVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "The ocxVersion of the rejected delivery."
+    },
+    "supportedVersions": {
+      "type": "array",
+      "description": "The ocxVersions the receiver accepts, sent together with unsupportedVersion.",
+      "items": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" }
+    },
     "violations": {
       "type": "array",
       "description": "Schema violations, as JSON Pointer + message.",

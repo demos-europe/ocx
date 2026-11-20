@@ -1,0 +1,7 @@
+{
+  "ocxVersions": ["0.1"],
+  "modules": [
+    { "id": "tags", "versions": ["0.1"] }
+  ],
+  "extensions": {}
+}

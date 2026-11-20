@@ -130,9 +130,48 @@ OCX consists of a **core** and **modules**. 0.1 defines one module, `tags`.
 
 ## 9. Versioning
 
+### 9.1 Version numbers
+
 - `ocxVersion` is `major.minor`. In `0.x` every minor version may break compatibility. From `1.0` on, minor versions are backwards compatible and breaking changes need a new major version.
-- Modules are versioned independently.
+- Modules are versioned independently, by the same rules. A module in `0.x` may break with every minor version.
 - Schemas carry their version in their `$id`. The `$id` base `https://demos-europe.github.io/ocx/` is provisional until publication.
+- Every published version stays in the repository under `schemas/<version>/` and is never changed after its release. Corrections are released as a new version.
+
+### 9.2 Compatible and breaking changes
+
+A minor version MAY:
+
+- add properties, entry kinds, outcomes, reason codes and warnings,
+- add optional endpoints or optional request headers,
+- loosen a constraint (e.g. raise a maximum length).
+
+Anything else needs a new major version, in particular:
+
+- removing or renaming a property, entry kind, outcome, reason code or endpoint,
+- changing the meaning, type or format of a property,
+- tightening a constraint (e.g. making a nullable property non-nullable),
+- changing the delivery lifecycle or the meaning of an HTTP status.
+
+### 9.3 Validation and responses
+
+- A document is validated against the schema of the version it declares. Properties added in a later minor version are therefore not expected in documents of an earlier one.
+- All parts of the entries document declare the same `ocxVersion` as the manifest. The version is fixed when a delivery is opened. A part with a different version is rejected with `422`.
+- The receiver answers in the version of the delivery. It MUST NOT use properties, outcomes, reason codes or warnings that this version does not define. Where a later version would use a more specific reason code, the receiver uses the closest one defined in the delivery's version.
+
+### 9.4 Supported versions
+
+- A receiver accepts every minor version of a major it supports, up to the highest minor it implements. A delivery with a higher minor version is rejected on opening with `422`, `unsupportedVersion` (the version of the delivery) and `supportedVersions` (the versions the receiver accepts).
+- Each major version has its own base path (e.g. `ocx/v1`, `ocx/v2`). A receiver MAY serve several major versions at the same time on their base paths.
+- `GET {basePath}/capabilities` returns the OCX versions and the module versions the receiver supports, across all major versions it serves. Senders SHOULD read it before choosing the version of a delivery and MUST NOT send a version the receiver does not list.
+
+### 9.5 Deprecation
+
+- After a new major version is published, receivers SHOULD keep supporting the previous major version for at least 12 months. There is no limit on how many major versions a receiver serves at once.
+- The same rules apply to major versions of a module: after a new major version of a module is published, receivers SHOULD keep supporting the previous one for at least 12 months.
+- The core is meant to change slowly. Fast-moving functionality belongs in modules, which can break in their own major versions without a new OCX major version, and new modules start in `0.x`.
+- A receiver announces the end of a major version with the `Deprecation` (RFC 9745) and `Sunset` (RFC 8594) headers on every response of that base path, at least 6 months before the date in `Sunset`.
+- Deliveries opened before the sunset date are processed to the end in their version.
+- Versions `0.x` have no deprecation period.
 
 ## 10. Open for later versions
 

@@ -45,16 +45,17 @@
       "pattern": "^[0-9a-f]{64}$",
       "description": "Lower-case hex SHA-256 digest."
     },
+    "moduleId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$",
+      "description": "Module id. Unqualified ids (e.g. 'tags') are OCX modules, qualified ids (e.g. 'de.example.custom') are publisher modules."
+    },
     "moduleDeclaration": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "version", "required"],
       "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$",
-          "description": "Module id. Unqualified ids (e.g. 'tags') are OCX modules, qualified ids (e.g. 'de.example.custom') are publisher modules."
-        },
+        "id": { "$ref": "#/$defs/moduleId" },
         "version": {
           "type": "string",
           "pattern": "^[0-9]+\\.[0-9]+$"

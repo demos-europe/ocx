@@ -9,6 +9,10 @@ info:
     and one or more parts of the entries document, and closed with `complete`. Processing is
     asynchronous; the delivery status reports the outcome per entry.
 
+    Each major version has its own base path. `GET /capabilities` lists the OCX and module versions
+    the receiver supports across all of them. When a major version is being retired, every response
+    on its base path carries the `Deprecation` and `Sunset` headers.
+
     Draft, version 0.x: breaking changes are possible. See `spec/ocx.md` for the normative rules.
 servers:
   - url: "https://{host}/{basePath}"
@@ -23,7 +27,28 @@ security:
 tags:
   - name: Delivery
     description: Open, fill, complete and inspect a delivery.
+  - name: Capabilities
+    description: Versions supported by the receiver.
 paths:
+  /capabilities:
+    get:
+      tags: [Capabilities]
+      operationId: getCapabilities
+      summary: Supported OCX and module versions
+      description: Covers all major versions the receiver serves, not only the one of this base path. Senders read it before choosing the version of a delivery.
+      responses:
+        "200":
+          description: Supported versions.
+          headers:
+            Deprecation: { $ref: "#/components/headers/Deprecation" }
+            Sunset: { $ref: "#/components/headers/Sunset" }
+          content:
+            application/json:
+              schema: { $ref: "../schemas/0.1/capabilities.schema.json" }
+              examples:
+                tagsOnly:
+                  externalValue: ../examples/0.1/capabilities.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /procedures/{procedureId}/deliveries:
     parameters:
       - $ref: "#/components/parameters/procedureId"
@@ -48,6 +73,8 @@ paths:
           headers:
             Location:
               schema: { type: string }
+            Deprecation: { $ref: "#/components/headers/Deprecation" }
+            Sunset: { $ref: "#/components/headers/Sunset" }
           content:
             application/json:
               schema: { $ref: "../schemas/0.1/delivery.schema.json" }
@@ -216,6 +243,13 @@ components:
       required: true
       description: RFC 9530 digest of the body, e.g. `sha-256=:<base64>:`.
       schema: { type: string }
+  headers:
+    Deprecation:
+      description: RFC 9745. Present on every response of a base path whose major version is being retired, e.g. `@1767225600`.
+      schema: { type: string }
+    Sunset:
+      description: RFC 8594. Date after which no new deliveries are accepted on this base path, at least 6 months after `Deprecation` first appears. Deliveries opened before are processed to the end.
+      schema: { type: string }
   responses:
     Unauthorized:
       description: Missing or invalid token.
@@ -238,7 +272,7 @@ components:
         application/problem+json:
           schema: { $ref: "../schemas/0.1/problem.schema.json" }
     Unprocessable:
-      description: Schema violation, digest mismatch, unsupported required module, or incomplete delivery on `complete`.
+      description: Schema violation, digest mismatch, unsupported OCX version (`unsupportedVersion`, `supportedVersions`), unsupported required module, entries part with a different `ocxVersion` than the manifest, or incomplete delivery on `complete`.
       content:
         application/problem+json:
           schema: { $ref: "../schemas/0.1/problem.schema.json" }

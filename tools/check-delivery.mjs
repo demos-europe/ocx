@@ -16,7 +16,7 @@ const schemaDir = join(root, 'schemas', version);
 
 const ajv = new Ajv2020({ allErrors: true, strict: true, discriminator: true });
 addFormats(ajv);
-for (const file of ['common', 'manifest', 'entries', 'delivery', 'problem', 'modules/tags']) {
+for (const file of ['common', 'manifest', 'entries', 'delivery', 'problem', 'capabilities', 'modules/tags']) {
   ajv.addSchema(JSON.parse(readFileSync(join(schemaDir, `${file}.schema.json`), 'utf8')));
 }
 const id = (name) => `https://demos-europe.github.io/ocx/schemas/${version}/${name}.schema.json`;
@@ -138,6 +138,17 @@ if (dirs.length === 0) {
   dirs = readdirSync(ex).map((d) => join(ex, d)).filter((d) => statSync(d).isDirectory());
 }
 let failed = false;
+const capabilitiesExample = join(root, 'examples', version, 'capabilities.json');
+if (process.argv.length === 2 && existsSync(capabilitiesExample)) {
+  const validateCapabilities = ajv.getSchema(id('capabilities'));
+  if (validateCapabilities(readJson(capabilitiesExample))) {
+    console.log(`ok    ${capabilitiesExample}`);
+  } else {
+    failed = true;
+    console.log(`FAIL  ${capabilitiesExample}`);
+    for (const e of validateCapabilities.errors) console.log(`      ${e.instancePath}: ${e.message}`);
+  }
+}
 for (const dir of dirs) {
   const errors = checkDelivery(dir);
   if (errors.length === 0) {
