@@ -1,0 +1,9 @@
+{
+    "name": "demos-europe/ocx",
+    "description": "Open Consultation Exchange: JSON Schemas and OpenAPI description (data only)",
+    "type": "library",
+    "license": "proprietary",
+    "archive": {
+        "exclude": ["/node_modules", "/tools", "/package.json", "/package-lock.json", "/redocly.yaml"]
+    }
+}

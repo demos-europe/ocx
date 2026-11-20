@@ -30,6 +30,17 @@ Two kinds of entries:
 
 All example data is synthetic.
 
+## Using the schemas
+
+PHP implementations can require the package (private repository, until publication):
+
+```json
+"repositories": [{ "type": "vcs", "url": "git@github.com:demos-europe/ocx.git" }],
+"require": { "demos-europe/ocx": "0.1.*" }
+```
+
+The schemas are then at `vendor/demos-europe/ocx/schemas/0.1/`.
+
 ## Checks
 
 ```bash
