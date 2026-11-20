@@ -100,6 +100,17 @@ A sender that loses track of a delivery (timeout, restart) reads its state with 
 
 `not_permitted` means the token may not perform this kind of entry in this procedure (e.g. a token that may create statements but not set responses).
 
+**Warnings.** An entry can succeed although the receiver could not apply every part of it as sent. Each such deviation is reported in `warnings` as `{ code, pointer, detail }`, with `pointer` a JSON Pointer (RFC 6901) into the entry. Codes in 0.1:
+
+| code | meaning |
+|---|---|
+| `tag_dropped` | A tag could not be assigned and was left out (e.g. no category and no matching tag in the procedure). |
+| `planning_reference_unresolved` | The referenced planning document is unknown; the receiver used its default (e.g. the statement as a whole). |
+| `section_number_changed` | The receiver assigned a different section number (e.g. because the number was taken). |
+| `markup_removed` | Rich text contained markup outside the OCX subset, which was removed. |
+
+Senders SHOULD show warnings to their users. Warnings never change `outcome`.
+
 ## 8. Modules and extensions
 
 OCX consists of a **core** and **modules**. 0.1 defines one module, `tags`.
@@ -114,6 +125,7 @@ OCX consists of a **core** and **modules**. 0.1 defines one module, `tags`.
 
 - Tags are attached to statements and sections as a list of `{ title, category, centralId }`.
 - A tag is identified by `title` within `category`. A receiver creates tags it does not know.
+- If `category` is `null` and the receiver needs a category, it looks the tag up by `title` across its categories. If none or several match, it leaves the tag out and reports `tag_dropped`. A receiver MUST NOT invent a category.
 - `centralId` is reserved for identifiers from a central catalogue (e.g. of an authority); `null` otherwise.
 
 ## 9. Versioning

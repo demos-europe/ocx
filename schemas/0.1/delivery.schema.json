@@ -41,7 +41,7 @@
     "entryResult": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["senderId", "outcome", "reason", "receiverId", "receiptNumber", "detail"],
+      "required": ["senderId", "outcome", "reason", "receiverId", "receiptNumber", "detail", "warnings"],
       "properties": {
         "senderId": { "$ref": "common.schema.json#/$defs/uuid" },
         "outcome": { "enum": ["created", "updated", "skipped", "failed"] },
@@ -72,6 +72,30 @@
         "detail": {
           "$ref": "common.schema.json#/$defs/nullableText",
           "description": "Human-readable explanation for 'failed'. Contains no statement content."
+        },
+        "warnings": {
+          "type": "array",
+          "description": "Parts of the entry the receiver could not apply as sent, although the entry itself succeeded. Empty if none.",
+          "items": { "$ref": "#/$defs/warning" }
+        }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "pointer", "detail"],
+      "properties": {
+        "code": {
+          "enum": ["tag_dropped", "planning_reference_unresolved", "section_number_changed", "markup_removed"],
+          "description": "tag_dropped: a tag could not be assigned and was left out. planning_reference_unresolved: the referenced planning document is unknown; the receiver used its default (e.g. the statement as a whole). section_number_changed: the receiver assigned a different section number. markup_removed: rich text contained markup outside the OCX subset that was removed."
+        },
+        "pointer": {
+          "$ref": "common.schema.json#/$defs/nullableText",
+          "description": "JSON Pointer into the entry (e.g. '/sections/1/tags/0'), null if not applicable."
+        },
+        "detail": {
+          "$ref": "common.schema.json#/$defs/nullableText",
+          "description": "Human-readable explanation. Contains no statement content beyond identifiers or tag titles."
         }
       }
     }

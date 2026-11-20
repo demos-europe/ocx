@@ -17,7 +17,14 @@
       "reason": null,
       "receiverId": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
       "receiptNumber": "M101",
-      "detail": null
+      "detail": null,
+      "warnings": [
+        {
+          "code": "tag_dropped",
+          "pointer": "/sections/1/tags/0",
+          "detail": "Tag 'Verkehrsführung' has no category and matches no existing tag; left out."
+        }
+      ]
     },
     {
       "senderId": "1b7a4d2f-8e3c-4fab-86d5-2a9f3e4b5c88",
@@ -25,7 +32,8 @@
       "reason": null,
       "receiverId": "f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c",
       "receiptNumber": "M102",
-      "detail": null
+      "detail": null,
+      "warnings": []
     },
     {
       "senderId": "2c8b5e3a-9f4d-4a0b-97e6-3b0a4f5c6d00",
@@ -33,7 +41,8 @@
       "reason": "already_exists",
       "receiverId": "a3b4c5d6-e7f8-4a9b-8c1d-2e3f4a5b6c7d",
       "receiptNumber": "M087",
-      "detail": null
+      "detail": null,
+      "warnings": []
     }
   ]
 }

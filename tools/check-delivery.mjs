@@ -28,6 +28,14 @@ const validators = {
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
+// RFC 6901 JSON Pointer; undefined if it does not resolve.
+function resolvePointer(doc, pointer) {
+  if (doc === undefined) return undefined;
+  if (pointer === '') return doc;
+  return pointer.split('/').slice(1).map((t) => t.replace(/~1/g, '/').replace(/~0/g, '~'))
+    .reduce((node, token) => (node !== null && typeof node === 'object' && token in node ? node[token] : undefined), doc);
+}
+
 function checkDelivery(dir) {
   const errors = [];
   const fail = (msg) => errors.push(msg);
@@ -101,8 +109,14 @@ function checkDelivery(dir) {
     validate('delivery', status, file);
     if (status.status !== 'done') continue;
     const counts = { created: 0, updated: 0, skipped: 0, failed: 0 };
+    const bySender = new Map(entries.map((e) => [e.senderId, e]));
     for (const r of status.results) {
       counts[r.outcome]++;
+      for (const w of r.warnings ?? []) {
+        if (w.pointer !== null && resolvePointer(bySender.get(r.senderId), w.pointer) === undefined) {
+          fail(`${file}: ${r.senderId}: warning pointer ${w.pointer} does not resolve in the entry`);
+        }
+      }
       if (!senderIds.has(r.senderId)) fail(`${file}: result for unknown senderId ${r.senderId}`);
       if ((r.outcome === 'created' || r.outcome === 'updated') && (r.reason !== null || r.receiverId === null)) {
         fail(`${file}: ${r.senderId}: '${r.outcome}' needs reason null and a receiverId`);
