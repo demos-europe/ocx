@@ -39,7 +39,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, BinaryIO, Iterable
+from typing import Any, BinaryIO, Iterable, Mapping
 
 OCX_VERSION = "0.1"
 MODULE_VERSIONS = {"tags": "0.1"}
@@ -160,20 +160,40 @@ class OcxClient:
     def get(self, delivery_id: str) -> dict[str, Any]:
         return self._request("GET", f"/deliveries/{delivery_id}")[1]
 
+    def get_with_retry_after(self, delivery_id: str) -> tuple[dict[str, Any], float | None]:
+        """The delivery status plus the receiver's Retry-After in seconds, if it sent one."""
+        _, status, headers = self._request("GET", f"/deliveries/{delivery_id}")
+        retry_after = headers.get("Retry-After")
+        return status, float(retry_after) if retry_after and retry_after.isdigit() else None
+
     def abort(self, delivery_id: str) -> None:
         self._request("DELETE", f"/deliveries/{delivery_id}")
 
-    def wait(self, delivery_id: str, *, poll_interval: float = 5, timeout: float = 3600) -> dict[str, Any]:
-        """Polls the delivery until it is done, failed or aborted."""
-        deadline = time.monotonic() + timeout
+    def wait(self, delivery_id: str, *, poll_interval: float = 5, stall_timeout: float = 600) -> dict[str, Any]:
+        """Polls the delivery until it is done, failed or aborted.
+
+        Gives up only when the delivery stops moving: neither its status nor its progress changed
+        for `stall_timeout` seconds. Follows the receiver's Retry-After, otherwise backs off up to
+        `poll_interval`.
+        """
         interval = min(poll_interval, 1.0)
+        last_seen: tuple[Any, ...] | None = None
+        last_change = time.monotonic()
         while True:
-            status = self.get(delivery_id)
+            status, retry_after = self.get_with_retry_after(delivery_id)
             if status["status"] in FINAL_STATUSES:
                 return status
-            if time.monotonic() > deadline:
-                raise TimeoutError(f"delivery {delivery_id} still {status['status']} after {timeout:.0f} s")
-            time.sleep(interval)
+            progress = status.get("progress")
+            seen = (status["status"], progress and progress["processedEntries"], progress and progress["updatedAt"])
+            if seen != last_seen:
+                last_seen, last_change = seen, time.monotonic()
+                if progress:
+                    print(f"  {status['status']} {progress['processedEntries']}/{progress['totalEntries']}", file=sys.stderr)
+            elif time.monotonic() - last_change > stall_timeout:
+                raise TimeoutError(
+                    f"delivery {delivery_id} still {status['status']} without progress for {stall_timeout:.0f} s"
+                )
+            time.sleep(retry_after if retry_after is not None else interval)
             interval = min(interval * 2, poll_interval)
 
     # --- transport -------------------------------------------------------------------------
@@ -184,7 +204,7 @@ class OcxClient:
         path: str,
         body: bytes | Path | None = None,
         headers: dict[str, str] | None = None,
-    ) -> tuple[int, dict[str, Any]]:
+    ) -> tuple[int, dict[str, Any], Mapping[str, str]]:
         all_headers = {
             "Authorization": f"Bearer {self._token}",
             "Accept": "application/json, application/problem+json",
@@ -200,7 +220,7 @@ class OcxClient:
                     stream = data = body.open("rb")
                 request = urllib.request.Request(self.base_url + path, data=data, headers=all_headers, method=method)
                 with self._opener.open(request, timeout=self.timeout) as response:
-                    return response.status, _parse_json(response.read())
+                    return response.status, _parse_json(response.read()), response.headers
             except urllib.error.HTTPError as error:
                 payload = _parse_json(error.read())
                 error.close()
@@ -279,7 +299,7 @@ def send(
     *,
     idempotency_key: str | None = None,
     poll_interval: float = 5,
-    wait_timeout: float = 3600,
+    stall_timeout: float = 600,
 ) -> dict[str, Any]:
     """Sends a delivery and returns its final status.
 
@@ -306,7 +326,7 @@ def send(
 
     if status["status"] == "aborted":
         raise RuntimeError(f"delivery {delivery_id} was aborted; send again with a new idempotency key")
-    return client.wait(delivery_id, poll_interval=poll_interval, timeout=wait_timeout)
+    return client.wait(delivery_id, poll_interval=poll_interval, stall_timeout=stall_timeout)
 
 
 def _upload_missing(client: OcxClient, delivery_id: str, delivery: Delivery, missing: dict[str, Any]) -> None:
@@ -461,7 +481,8 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--entries-per-part", type=int, default=1000)
         command.add_argument("--max-part-bytes", type=int, default=20 * 1024 * 1024)
         command.add_argument("--poll-interval", type=float, default=5)
-        command.add_argument("--wait-timeout", type=float, default=3600)
+        command.add_argument("--stall-timeout", type=float, default=600,
+                             help="give up waiting when the delivery shows no progress for this many seconds")
 
     args = parser.parse_args(argv)
     token = os.environ.get(args.token_env, "")
@@ -486,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
                 delivery,
                 idempotency_key=args.idempotency_key,
                 poll_interval=args.poll_interval,
-                wait_timeout=args.wait_timeout,
+                stall_timeout=args.stall_timeout,
             )
     except (OcxError, ValueError, RuntimeError, TimeoutError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)

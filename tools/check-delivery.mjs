@@ -127,6 +127,12 @@ function checkDelivery(dir) {
       if (counts[k] !== status.counts[k]) fail(`${file}: counts.${k} ${status.counts[k]} != ${counts[k]} results`);
     }
     if (status.results.length !== entries.length) fail(`${file}: ${status.results.length} results for ${entries.length} entries`);
+    const { progress } = status;
+    if (progress === null) {
+      fail(`${file}: 'done' needs progress`);
+    } else if (progress.totalEntries !== entries.length || progress.processedEntries !== progress.totalEntries) {
+      fail(`${file}: progress ${progress.processedEntries}/${progress.totalEntries} != ${entries.length} entries`);
+    }
   }
 
   return errors;

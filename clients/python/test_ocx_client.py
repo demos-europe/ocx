@@ -11,6 +11,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import ocx_client
 from ocx_client import Attachment, OcxClient, OcxError, build_delivery, load_attachments, send
@@ -74,12 +75,18 @@ class FakeReceiver(BaseHTTPRequestHandler):
             if status["missingParts"] or status["missingAttachments"]:
                 return self._send(422, {"type": "about:blank", "title": "incomplete", "status": 422,
                                         "missingParts": status["missingParts"], "missingAttachments": status["missingAttachments"]})
-            delivery["status"] = "done"
+            delivery["status"] = "processing" if state["processing_steps"] else "done"
+            delivery["processed"] = 0
             return self._send(202, self._status(delivery_id))
         if method == "DELETE":
             delivery["status"] = "aborted"
             return self._send(204, None)
-        return self._send(200, self._status(delivery_id))
+        if delivery["status"] == "processing" and not state["stalled"]:
+            delivery["processed"] += 1
+            if delivery["processed"] >= state["processing_steps"]:
+                delivery["status"] = "done"
+        headers = {"Retry-After": "1"} if delivery["status"] == "processing" else None
+        return self._send(200, self._status(delivery_id), headers)
 
     def _digest_ok(self, body: bytes) -> bool:
         expected = "sha-256=:" + base64.b64encode(hashlib.sha256(body).digest()).decode() + ":"
@@ -90,12 +97,17 @@ class FakeReceiver(BaseHTTPRequestHandler):
         manifest = delivery["manifest"]
         entries = [e for body in delivery["parts"].values() for e in json.loads(body)["entries"]]
         done = delivery["status"] == "done"
+        total = manifest["counts"]["entries"]
+        processed = total if done else delivery.get("processed", 0)
         return {
             "deliveryId": delivery_id,
             "procedureId": "p1",
             "status": delivery["status"],
             "missingParts": [i for i in range(1, manifest["counts"]["parts"] + 1) if i not in delivery["parts"]],
             "missingAttachments": [a["id"] for a in manifest["attachments"] if a["id"] not in delivery["attachments"]],
+            "progress": None if "processed" not in delivery else {
+                "processedEntries": processed, "totalEntries": total, "updatedAt": f"2026-11-23T10:00:{processed:02d}+01:00",
+            },
             "counts": {"created": 0, "updated": len(entries) if done else 0, "skipped": 0, "failed": 0},
             "results": [
                 {"senderId": e["senderId"], "outcome": "updated", "reason": None, "receiverId": None,
@@ -118,11 +130,17 @@ class FakeReceiver(BaseHTTPRequestHandler):
 class OcxClientTest(unittest.TestCase):
     def setUp(self) -> None:
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeReceiver)
-        self.server.state = {"deliveries": {}, "keys": {}, "requests": [], "inject": {}}  # type: ignore[attr-defined]
+        self.server.state = {  # type: ignore[attr-defined]
+            "deliveries": {}, "keys": {}, "requests": [], "inject": {}, "processing_steps": 0, "stalled": False,
+        }
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.client = OcxClient(f"http://127.0.0.1:{self.server.server_port}/ocx/v0", TOKEN, allow_http=True)
         self.client.max_retries = 3
         ocx_client._retry_delay = lambda attempt, retry_after: 0  # type: ignore[assignment]
+        self.sleeps: list[float] = []
+        patcher = mock.patch.object(ocx_client.time, "sleep", self.sleeps.append)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def tearDown(self) -> None:
         self.server.shutdown()
@@ -149,6 +167,24 @@ class OcxClientTest(unittest.TestCase):
         stored = self.state["deliveries"][status["deliveryId"]]
         for attachment in delivery.attachments.values():
             self.assertEqual(attachment.path.read_bytes(), stored["attachments"][attachment.id])
+
+    def test_waits_while_the_delivery_progresses_and_follows_retry_after(self) -> None:
+        self.state["processing_steps"] = 3
+
+        status = send(self.client, "p1", self.example("statements-with-sections"))
+
+        self.assertEqual("done", status["status"])
+        self.assertEqual({"processedEntries": 3, "totalEntries": 3}, {k: status["progress"][k] for k in ("processedEntries", "totalEntries")})
+        self.assertIn(1.0, self.sleeps, "Retry-After of the receiver")
+
+    def test_gives_up_only_when_the_delivery_stops_moving(self) -> None:
+        self.state["processing_steps"] = 3
+        self.state["stalled"] = True
+        clock = iter(range(0, 10_000, 100))
+
+        with mock.patch.object(ocx_client.time, "monotonic", lambda: float(next(clock))):
+            with self.assertRaisesRegex(TimeoutError, "without progress for 600 s"):
+                send(self.client, "p1", self.example("statements-with-sections"))
 
     def test_manifest_matches_the_example(self) -> None:
         delivery = self.example("statements-with-sections")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 (draft)
+
+- Delivery status: `progress` (`processedEntries`, `totalEntries`, `updatedAt`), `null` until the delivery is completed; `counts` and `results` stay final-only.
+- `Retry-After` on `GET /deliveries/{id}` while queued or processing; spec 5: senders detect a stalled delivery by `progress.updatedAt` instead of a fixed total wait.
+- Python client: waits as long as the delivery progresses, prints progress.
+
 ## 0.1 (draft)
 
 - Core: delivery manifest, entries document with `statement` and `response` entries, delivery status with per-entry results and warnings, problem details.

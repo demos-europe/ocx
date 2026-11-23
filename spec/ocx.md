@@ -63,10 +63,13 @@ sender                                               receiver
 2. **Fill.** Attachments and parts of the entries document are uploaded individually, each with an RFC 9530 `Content-Digest`. Re-sending identical content returns `200`; different content under the same id returns `409`. Receivers announce their size limit by answering `413`; senders then use more, smaller parts.
 3. **Complete.** The receiver checks that every announced part and attachment is present and matches the manifest. If something is missing it answers `422` with `missingParts` / `missingAttachments`; the delivery stays open. Otherwise it queues the delivery (`202`).
 4. **Process.** Processing is asynchronous. Each entry is processed on its own: a failing entry MUST NOT prevent the others (no all-or-nothing).
-5. **Result.** When `status` is `done`, `results` holds exactly one result per entry.
-6. **Abort.** An open delivery can be discarded with `DELETE`. Receivers SHOULD discard deliveries that stay open for more than 7 days.
+5. **Progress.** From `complete` on, the status carries `progress` with `processedEntries`, `totalEntries` and `updatedAt`. While the delivery is `processing`, the receiver SHOULD update it at least every 30 seconds and whenever it advances by a noticeable share. `counts` and `results` stay final-only: they are not filled step by step.
+6. **Result.** When `status` is `done`, `results` holds exactly one result per entry, and `progress.processedEntries` equals `progress.totalEntries`.
+7. **Abort.** An open delivery can be discarded with `DELETE`. Receivers SHOULD discard deliveries that stay open for more than 7 days.
 
 A sender that loses track of a delivery (timeout, restart) reads its state with `GET` and continues with what is missing.
+
+**Waiting for the result.** A delivery of many entries can take long to process, so a sender SHOULD NOT give up after a fixed total time. It polls `GET /deliveries/{id}` and follows `Retry-After` if the receiver sends it with a `queued` or `processing` status. It treats the delivery as stalled only when `progress.updatedAt` has not changed for a while (for example 10 minutes); a stalled delivery is a matter for the receiver's operators, not a reason to send it again.
 
 ## 6. Entries
 

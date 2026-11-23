@@ -92,10 +92,12 @@ paths:
     get:
       tags: [Delivery]
       operationId: getDelivery
-      summary: Delivery status and per-entry results
+      summary: Delivery status, progress and per-entry results
       responses:
         "200":
           description: Current status.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
           content:
             application/json:
               schema: { $ref: "../schemas/0.1/delivery.schema.json" }
@@ -244,6 +246,9 @@ components:
       description: RFC 9530 digest of the body, e.g. `sha-256=:<base64>:`.
       schema: { type: string }
   headers:
+    RetryAfter:
+      description: Seconds until the sender should ask again. Sent while the delivery is `queued` or `processing`.
+      schema: { type: integer, minimum: 1 }
     Deprecation:
       description: RFC 9745. Present on every response of a base path whose major version is being retired, e.g. `@1767225600`.
       schema: { type: string }

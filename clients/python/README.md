@@ -43,6 +43,7 @@ for result in status["results"]:
 - Splits the entries into parts of at most 1,000 entries and about 20 MB (`--entries-per-part`, `--max-part-bytes`). If the receiver answers `413` for a part, the delivery is aborted, because the number of parts is fixed in the manifest; send again with smaller parts.
 - Every upload carries an RFC 9530 `Content-Digest`. Attachments are streamed from disk, not loaded into memory.
 - Retries connection errors, `429` (honouring `Retry-After`) and `502`/`503`/`504` with exponential backoff. All requests of the protocol are safe to repeat.
+- **Waiting:** polls the delivery after `complete`, following `Retry-After`, and prints its progress. It waits as long as the delivery moves and gives up only when neither status nor `progress` changed for `--stall-timeout` seconds (default 600). A stalled delivery keeps its state on the receiver; `status <deliveryId>` reads it later.
 - **Resuming:** run `send` again with the same `--idempotency-key`. The receiver returns the same delivery and the client uploads only what is still missing.
 - Checks the rules a schema cannot express before sending: unique `senderId`, every attachment referenced by an entry, every referenced attachment present.
 - Does not follow redirects (they would carry the token elsewhere) and refuses plain HTTP unless `--allow-http` is given for local development.
