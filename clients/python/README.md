@@ -1,0 +1,57 @@
+# OCX reference sender (Python)
+
+`ocx_client.py` delivers statements, responses and attachments to a receiving system through the OCX Intake API 0.1 (`openapi/ocx-intake-0.1.yaml`). A single file, standard library only, Python 3.10 or later.
+
+## Command line
+
+The token comes from an environment variable (default `OCX_TOKEN`), never from an argument, so it does not end up in the shell history or the process list.
+
+```sh
+export OCX_TOKEN=...   # issued by the operator of the receiving system
+BASE=https://receiver.example/ocx/v0
+
+python3 ocx_client.py --base-url $BASE capabilities
+
+# own entries: a JSON list of entries (or an entries document), attachments as <dir>/<attachment id>/<file>
+python3 ocx_client.py --base-url $BASE send --procedure <procedureId> \
+    --entries entries.json --attachments-dir attachments/ --system "My system"
+
+# one of the examples of this repository
+python3 ocx_client.py --base-url $BASE send-example ../../examples/0.1/statements-with-sections --procedure <procedureId>
+
+python3 ocx_client.py --base-url $BASE status <deliveryId>
+python3 ocx_client.py --base-url $BASE abort <deliveryId>
+```
+
+`send` prints the final counts and every failed entry with its reason; `--json` prints the complete status. Exit codes: `0` all entries succeeded, `2` finished with failed entries (or the delivery failed), `1` any other error.
+
+## As a module
+
+```python
+from ocx_client import OcxClient, build_delivery, load_attachments, send
+
+client = OcxClient("https://receiver.example/ocx/v0", token)
+delivery = build_delivery(entries, load_attachments(entries, Path("attachments")), system="My system")
+status = send(client, procedure_id, delivery, idempotency_key=run_id)
+for result in status["results"]:
+    store_receiver_id(result["senderId"], result["receiverId"])   # needed for later `response` entries
+```
+
+## Behaviour
+
+- Reads `capabilities` first and refuses to send a version or required module the receiver does not list.
+- Splits the entries into parts of at most 1,000 entries and about 20 MB (`--entries-per-part`, `--max-part-bytes`). If the receiver answers `413` for a part, the delivery is aborted, because the number of parts is fixed in the manifest; send again with smaller parts.
+- Every upload carries an RFC 9530 `Content-Digest`. Attachments are streamed from disk, not loaded into memory.
+- Retries connection errors, `429` (honouring `Retry-After`) and `502`/`503`/`504` with exponential backoff. All requests of the protocol are safe to repeat.
+- **Resuming:** run `send` again with the same `--idempotency-key`. The receiver returns the same delivery and the client uploads only what is still missing.
+- Checks the rules a schema cannot express before sending: unique `senderId`, every attachment referenced by an entry, every referenced attachment present.
+- Does not follow redirects (they would carry the token elsewhere) and refuses plain HTTP unless `--allow-http` is given for local development.
+- Does not validate entries against the JSON Schemas; the receiver does and answers `422` with `violations`, which the command line prints. For a local check use `tools/check-delivery.mjs`.
+
+## Tests
+
+```sh
+python3 -m unittest -v
+```
+
+The tests run the client against a small in-process receiver.

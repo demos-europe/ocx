@@ -9,3 +9,4 @@
 - Composer package `demos-europe/ocx` (data only) for implementations in PHP.
 - Versioning rules (spec section 9): compatible and breaking changes, validation per declared version, several major versions in parallel, deprecation.
 - `GET /capabilities` with schema `capabilities`, problem members `unsupportedVersion` and `supportedVersions`, `Deprecation` and `Sunset` headers.
+- Reference sender in Python (`clients/python/`): standard library only, resumable, with tests against an in-process receiver.

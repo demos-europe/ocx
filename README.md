@@ -13,6 +13,7 @@ OCX is a vendor-neutral format and protocol for exchanging statements, sections,
 | [`openapi/ocx-intake-0.1.yaml`](openapi/ocx-intake-0.1.yaml) | Intake API of a receiving system (OpenAPI 3.1) |
 | [`examples/0.1/`](examples/0.1/) | Synthetic example deliveries |
 | [`tools/check-delivery.mjs`](tools/check-delivery.mjs) | Conformance check for deliveries on disk |
+| [`clients/python/`](clients/python/) | Reference sender in Python (standard library only) |
 
 ## In short
 

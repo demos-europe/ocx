@@ -1,0 +1,227 @@
+"""Tests for ocx_client.py against a minimal in-process receiver. Run: python3 -m unittest -v"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import threading
+import unittest
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+import ocx_client
+from ocx_client import Attachment, OcxClient, OcxError, build_delivery, load_attachments, send
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "0.1"
+TOKEN = "test-token"
+
+
+class FakeReceiver(BaseHTTPRequestHandler):
+    """Just enough of the receiving side to exercise the client. State lives on the server."""
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+    def do_GET(self) -> None:
+        self._dispatch("GET")
+
+    def do_POST(self) -> None:
+        self._dispatch("POST")
+
+    def do_PUT(self) -> None:
+        self._dispatch("PUT")
+
+    def do_DELETE(self) -> None:
+        self._dispatch("DELETE")
+
+    def _dispatch(self, method: str) -> None:
+        state = self.server.state  # type: ignore[attr-defined]
+        state["requests"].append((method, self.path))
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
+            return self._send(401, {"type": "about:blank", "title": "Unauthorized", "status": 401})
+        injected = state["inject"].pop((method, self.path.split("/")[-1]), None) or state["inject"].pop((method, self.path), None)
+        if injected:
+            status, headers = injected
+            return self._send(status, {"type": "about:blank", "title": "injected", "status": status}, headers)
+
+        parts = self.path.strip("/").split("/")[2:]  # drop ocx/v0
+        if parts == ["capabilities"]:
+            return self._send(200, {"ocxVersions": ["0.1"], "modules": [{"id": "tags", "versions": ["0.1"]}], "extensions": {}})
+        if method == "POST" and parts[0] == "procedures":
+            key = self.headers["Idempotency-Key"]
+            if key in state["keys"]:
+                return self._send(200, self._status(state["keys"][key]))
+            delivery_id = str(uuid.uuid4())
+            state["deliveries"][delivery_id] = {"manifest": json.loads(body), "parts": {}, "attachments": {}, "status": "open"}
+            state["keys"][key] = delivery_id
+            return self._send(201, self._status(delivery_id))
+        delivery_id = parts[1]
+        delivery = state["deliveries"][delivery_id]
+        if method == "PUT":
+            if not self._digest_ok(body):
+                return self._send(422, {"type": "about:blank", "title": "digest", "status": 422})
+            store = delivery["parts"] if parts[2] == "entries" else delivery["attachments"]
+            name = int(parts[3]) if parts[2] == "entries" else parts[3]
+            created = name not in store
+            store[name] = body
+            return self._send(201 if created else 200, self._status(delivery_id))
+        if method == "POST":  # complete
+            status = self._status(delivery_id)
+            if status["missingParts"] or status["missingAttachments"]:
+                return self._send(422, {"type": "about:blank", "title": "incomplete", "status": 422,
+                                        "missingParts": status["missingParts"], "missingAttachments": status["missingAttachments"]})
+            delivery["status"] = "done"
+            return self._send(202, self._status(delivery_id))
+        if method == "DELETE":
+            delivery["status"] = "aborted"
+            return self._send(204, None)
+        return self._send(200, self._status(delivery_id))
+
+    def _digest_ok(self, body: bytes) -> bool:
+        expected = "sha-256=:" + base64.b64encode(hashlib.sha256(body).digest()).decode() + ":"
+        return self.headers.get("Content-Digest") == expected
+
+    def _status(self, delivery_id: str) -> dict[str, Any]:
+        delivery = self.server.state["deliveries"][delivery_id]  # type: ignore[attr-defined]
+        manifest = delivery["manifest"]
+        entries = [e for body in delivery["parts"].values() for e in json.loads(body)["entries"]]
+        done = delivery["status"] == "done"
+        return {
+            "deliveryId": delivery_id,
+            "procedureId": "p1",
+            "status": delivery["status"],
+            "missingParts": [i for i in range(1, manifest["counts"]["parts"] + 1) if i not in delivery["parts"]],
+            "missingAttachments": [a["id"] for a in manifest["attachments"] if a["id"] not in delivery["attachments"]],
+            "counts": {"created": 0, "updated": len(entries) if done else 0, "skipped": 0, "failed": 0},
+            "results": [
+                {"senderId": e["senderId"], "outcome": "updated", "reason": None, "receiverId": None,
+                 "receiptNumber": None, "detail": None, "warnings": []}
+                for e in entries
+            ] if done else [],
+        }
+
+    def _send(self, status: int, payload: Any, headers: dict[str, str] | None = None) -> None:
+        raw = b"" if payload is None else json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/problem+json" if status >= 400 else "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+class OcxClientTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeReceiver)
+        self.server.state = {"deliveries": {}, "keys": {}, "requests": [], "inject": {}}  # type: ignore[attr-defined]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.client = OcxClient(f"http://127.0.0.1:{self.server.server_port}/ocx/v0", TOKEN, allow_http=True)
+        self.client.max_retries = 3
+        ocx_client._retry_delay = lambda attempt, retry_after: 0  # type: ignore[assignment]
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+    @property
+    def state(self) -> dict[str, Any]:
+        return self.server.state  # type: ignore[attr-defined]
+
+    def example(self, name: str, **options: Any) -> ocx_client.Delivery:
+        directory = EXAMPLES / name
+        manifest = json.loads((directory / "manifest.json").read_text())
+        entries = json.loads((directory / "entries-1.json").read_text())["entries"]
+        return build_delivery(entries, load_attachments(entries, directory / "attachments"),
+                              system=manifest["sender"]["system"], modules=manifest["modules"], **options)
+
+    def test_sends_an_example_to_done(self) -> None:
+        delivery = self.example("statements-with-sections")
+
+        status = send(self.client, "p1", delivery, poll_interval=0)
+
+        self.assertEqual("done", status["status"])
+        self.assertEqual(3, status["counts"]["updated"])
+        stored = self.state["deliveries"][status["deliveryId"]]
+        for attachment in delivery.attachments.values():
+            self.assertEqual(attachment.path.read_bytes(), stored["attachments"][attachment.id])
+
+    def test_manifest_matches_the_example(self) -> None:
+        delivery = self.example("statements-with-sections")
+        expected = json.loads((EXAMPLES / "statements-with-sections" / "manifest.json").read_text())
+
+        self.assertEqual(expected["counts"], delivery.manifest["counts"])
+        self.assertEqual(expected["attachments"], delivery.manifest["attachments"])
+
+    def test_resumes_with_the_same_key_and_uploads_only_what_is_missing(self) -> None:
+        delivery = self.example("responses-roundtrip")
+        status = self.client.open("p1", delivery.manifest, "resume-key")
+        attachment = next(iter(delivery.attachments.values()))
+        self.client.upload_attachment(status["deliveryId"], attachment)
+
+        final = send(self.client, "p1", delivery, idempotency_key="resume-key", poll_interval=0)
+
+        self.assertEqual(status["deliveryId"], final["deliveryId"])
+        attachment_puts = [r for r in self.state["requests"] if r[0] == "PUT" and "/attachments/" in r[1]]
+        self.assertEqual(1, len(attachment_puts))
+
+    def test_splits_entries_into_parts(self) -> None:
+        delivery = self.example("statements-with-sections", entries_per_part=2)
+
+        self.assertEqual(2, delivery.manifest["counts"]["parts"])
+        self.assertEqual("done", send(self.client, "p1", delivery, poll_interval=0)["status"])
+
+    def test_retries_on_too_many_requests(self) -> None:
+        self.state["inject"][("GET", "capabilities")] = (429, {"Retry-After": "0"})
+
+        self.assertEqual(["0.1"], self.client.capabilities()["ocxVersions"])
+
+    def test_part_too_large_aborts_the_delivery(self) -> None:
+        delivery = self.example("responses-roundtrip")
+        self.state["inject"][("PUT", "1")] = (413, {})
+
+        with self.assertRaisesRegex(RuntimeError, "too large"):
+            send(self.client, "p1", delivery, poll_interval=0)
+        self.assertEqual(["aborted"], [d["status"] for d in self.state["deliveries"].values()])
+
+    def test_does_not_follow_redirects(self) -> None:
+        self.state["inject"][("GET", "capabilities")] = (307, {"Location": "http://elsewhere.example/"})
+
+        with self.assertRaises(OcxError) as raised:
+            self.client.capabilities()
+        self.assertEqual(307, raised.exception.status)
+
+    def test_refuses_plain_http_unless_allowed(self) -> None:
+        with self.assertRaises(ValueError):
+            OcxClient("http://receiver.example/ocx/v0", TOKEN)
+
+    def test_problem_details_are_exposed(self) -> None:
+        client = OcxClient(self.client.base_url, "wrong", allow_http=True)
+
+        with self.assertRaises(OcxError) as raised:
+            client.capabilities()
+        self.assertEqual(401, raised.exception.status)
+        self.assertEqual("Unauthorized", raised.exception.problem["title"])
+
+    def test_rejects_duplicate_sender_ids_and_unreferenced_attachments(self) -> None:
+        entry = {"kind": "response", "senderId": str(uuid.uuid4()), "targetId": str(uuid.uuid4()), "response": "<p>x</p>", "extensions": {}}
+        with self.assertRaisesRegex(ValueError, "twice"):
+            build_delivery([entry, entry], system="test")
+
+        some_file = EXAMPLES / "responses-roundtrip" / "manifest.json"
+        with self.assertRaisesRegex(ValueError, "not referenced"):
+            build_delivery([entry], [Attachment(str(uuid.uuid4()), some_file)], system="test")
+
+    def test_declares_the_tags_module_when_tags_are_used(self) -> None:
+        entries = json.loads((EXAMPLES / "statements-with-sections" / "entries-1.json").read_text())["entries"]
+        delivery = build_delivery(entries, load_attachments(entries, EXAMPLES / "statements-with-sections" / "attachments"), system="test")
+
+        self.assertEqual([{"id": "tags", "version": "0.1", "required": True}], delivery.manifest["modules"])
+
+
+if __name__ == "__main__":
+    unittest.main()
