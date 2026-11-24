@@ -34,8 +34,8 @@ paths:
     get:
       tags: [Capabilities]
       operationId: getCapabilities
-      summary: Supported OCX and module versions
-      description: Covers all major versions the receiver serves, not only the one of this base path. Senders read it before choosing the version of a delivery.
+      summary: Supported OCX and module versions, limits per delivery
+      description: Covers all major versions the receiver serves, not only the one of this base path. Senders read it before choosing the version of a delivery and before splitting it into parts and deliveries.
       responses:
         "200":
           description: Supported versions.
@@ -85,6 +85,7 @@ paths:
               schema: { $ref: "../schemas/0.1/delivery.schema.json" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Unprocessable" }
   /deliveries/{deliveryId}:
     parameters:
@@ -237,7 +238,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: Chosen by the sender. Repeating `openDelivery` with the same key returns the same delivery.
+      description: Chosen by the sender. Repeating `openDelivery` with the same key returns the same delivery; a manifest with other counts, attachments or modules under a key already used is a conflict (409).
       schema: { type: string, minLength: 1, maxLength: 255 }
     contentDigest:
       name: Content-Digest
@@ -267,7 +268,7 @@ components:
         application/problem+json:
           schema: { $ref: "../schemas/0.1/problem.schema.json" }
     Conflict:
-      description: Different content under an id that already has content, or operation not allowed in the current status.
+      description: Different content under an id or Idempotency-Key that already has content, or operation not allowed in the current status.
       content:
         application/problem+json:
           schema: { $ref: "../schemas/0.1/problem.schema.json" }
@@ -277,7 +278,7 @@ components:
         application/problem+json:
           schema: { $ref: "../schemas/0.1/problem.schema.json" }
     Unprocessable:
-      description: Schema violation, digest mismatch, unsupported OCX version (`unsupportedVersion`, `supportedVersions`), unsupported required module, entries part with a different `ocxVersion` than the manifest, or incomplete delivery on `complete`.
+      description: Schema violation, digest mismatch, manifest beyond the receiver's limits, unsupported OCX version (`unsupportedVersion`, `supportedVersions`), unsupported required module, entries part with a different `ocxVersion` than the manifest, or incomplete delivery on `complete`.
       content:
         application/problem+json:
           schema: { $ref: "../schemas/0.1/problem.schema.json" }

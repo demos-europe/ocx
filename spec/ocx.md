@@ -30,7 +30,7 @@ OCX 0.1 covers one use case: a **sending system** delivers statements, their sec
 - **Every property defined by the schema is present.** A missing value is `null`, an empty list is `[]`. Empty strings MUST NOT occur. This keeps documents self-describing and makes "unknown" distinguishable from "not sent".
 - Core objects do not allow undeclared properties. Additional data goes into `extensions` (section 8).
 - Timestamps are RFC 3339 with time zone offset.
-- Identifiers chosen by a sender are UUIDs. Identifiers of the receiving system (procedure, statement) are opaque strings; for 0.1 statement identifiers are UUIDs.
+- Identifiers chosen by a sender are UUIDs, written in lower case so that they compare as plain strings. Identifiers of the receiving system (procedure, statement) are opaque strings; for 0.1 statement identifiers are UUIDs.
 
 ### Rich text
 
@@ -59,8 +59,8 @@ sender                                               receiver
   GET  /deliveries/{id}                       ──►   200 queued / processing / done (+ results)
 ```
 
-1. **Open.** The manifest announces counts, all attachments with size and SHA-256, the modules used, and the sender. `Idempotency-Key` makes opening repeatable.
-2. **Fill.** Attachments and parts of the entries document are uploaded individually, each with an RFC 9530 `Content-Digest`. Re-sending identical content returns `200`; different content under the same id returns `409`. Receivers announce their size limit by answering `413`; senders then use more, smaller parts.
+1. **Open.** The manifest announces counts, all attachments with size and SHA-256, the modules used, and the sender. `Idempotency-Key` makes opening repeatable: the same key returns the delivery opened before (`200`). A manifest that announces other `counts`, `attachments` or `modules` under a key already used is answered with `409`; differences elsewhere (e.g. `createdAt`) are ignored and the first manifest stays in effect.
+2. **Fill.** Attachments and parts of the entries document are uploaded individually, each with an RFC 9530 `Content-Digest`. Senders MAY upload them in parallel and in any order; receivers MUST record every upload regardless of what else is uploaded at the same time. Re-sending identical content returns `200`; different content under the same id returns `409`. A body beyond the receiver's limits (section 9.4) is answered with `413`; senders then use more, smaller parts.
 3. **Complete.** The receiver checks that every announced part and attachment is present and matches the manifest. If something is missing it answers `422` with `missingParts` / `missingAttachments`; the delivery stays open. Otherwise it queues the delivery (`202`).
 4. **Process.** Processing is asynchronous. Each entry is processed on its own: a failing entry MUST NOT prevent the others (no all-or-nothing).
 5. **Progress.** From `complete` on, the status carries `progress` with `processedEntries`, `totalEntries` and `updatedAt`. While the delivery is `processing`, the receiver SHOULD update it at least every 30 seconds and whenever it advances by a noticeable share. `counts` and `results` stay final-only: they are not filled step by step.
@@ -69,7 +69,11 @@ sender                                               receiver
 
 A sender that loses track of a delivery (timeout, restart) reads its state with `GET` and continues with what is missing.
 
-**Waiting for the result.** A delivery of many entries can take long to process, so a sender SHOULD NOT give up after a fixed total time. It polls `GET /deliveries/{id}` and follows `Retry-After` if the receiver sends it with a `queued` or `processing` status. It treats the delivery as stalled only when `progress.updatedAt` has not changed for a while (for example 10 minutes); a stalled delivery is a matter for the receiver's operators, not a reason to send it again.
+**Limits.** A receiver states in its capabilities (section 9.4) how many entries it accepts per delivery and per part and how large a part and an attachment may be. A manifest beyond these limits is rejected on opening with `422`. What does not fit into one delivery is sent as several deliveries into the same procedure, one after the other; an attachment travels in the delivery of the statement that references it.
+
+**Waiting for the result.** A delivery of many entries can take long to process, so a sender SHOULD NOT give up after a fixed total time. It polls `GET /deliveries/{id}` and follows `Retry-After` if the receiver sends it with a `queued` or `processing` status. It treats the delivery as stalled only when `progress.updatedAt` has not changed for a while (for example 10 minutes); a stalled delivery is a matter for the receiver, not a reason to send it again.
+
+**Failed deliveries.** A receiver that cannot process a delivery as a whole, or gives up a stalled one, sets its status to `failed` and names the cause in `failure`. A receiver SHOULD NOT leave a delivery `queued` or `processing` without progress for more than a few hours. Entries applied before the failure stay applied, and `results` does not list them. After `failed` the sender MAY send the same entries again in a new delivery (with a new `Idempotency-Key`); statement entries already applied are then skipped as `already_exists`.
 
 ## 6. Entries
 
@@ -103,7 +107,7 @@ A sender that loses track of a delivery (timeout, restart) reads its state with 
 
 `not_permitted` means the token may not perform this kind of entry in this procedure (e.g. a token that may create statements but not set responses).
 
-**Warnings.** An entry can succeed although the receiver could not apply every part of it as sent. Each such deviation is reported in `warnings` as `{ code, pointer, detail }`, with `pointer` a JSON Pointer (RFC 6901) into the entry. Codes in 0.1:
+**Warnings.** An entry can succeed although the receiver could not apply every part of it as sent. Receivers MUST report each such deviation in `warnings` as `{ code, pointer, detail }`, with `pointer` a JSON Pointer (RFC 6901) into the entry. Codes in 0.1:
 
 | code | meaning |
 |---|---|
@@ -165,7 +169,7 @@ Anything else needs a new major version, in particular:
 
 - A receiver accepts every minor version of a major it supports, up to the highest minor it implements. A delivery with a higher minor version is rejected on opening with `422`, `unsupportedVersion` (the version of the delivery) and `supportedVersions` (the versions the receiver accepts).
 - Each major version has its own base path (e.g. `ocx/v1`, `ocx/v2`). A receiver MAY serve several major versions at the same time on their base paths.
-- `GET {basePath}/capabilities` returns the OCX versions and the module versions the receiver supports, across all major versions it serves. Senders SHOULD read it before choosing the version of a delivery and MUST NOT send a version the receiver does not list.
+- `GET {basePath}/capabilities` returns the OCX versions and the module versions the receiver supports, across all major versions it serves, and its `limits` per delivery (section 5); a limit of `null` means the receiver states none. Senders SHOULD read it before choosing the version of a delivery and MUST NOT send a version the receiver does not list.
 
 ### 9.5 Deprecation
 

@@ -51,10 +51,14 @@ class FakeReceiver(BaseHTTPRequestHandler):
 
         parts = self.path.strip("/").split("/")[2:]  # drop ocx/v0
         if parts == ["capabilities"]:
-            return self._send(200, {"ocxVersions": ["0.1"], "modules": [{"id": "tags", "versions": ["0.1"]}], "extensions": {}})
+            return self._send(200, {"ocxVersions": ["0.1"], "modules": [{"id": "tags", "versions": ["0.1"]}],
+                                    "limits": state["limits"], "extensions": {}})
         if method == "POST" and parts[0] == "procedures":
             key = self.headers["Idempotency-Key"]
             if key in state["keys"]:
+                known = state["deliveries"][state["keys"][key]]["manifest"]
+                if any(known[k] != json.loads(body)[k] for k in ("counts", "attachments", "modules")):
+                    return self._send(409, {"type": "about:blank", "title": "Conflict", "status": 409})
                 return self._send(200, self._status(state["keys"][key]))
             delivery_id = str(uuid.uuid4())
             state["deliveries"][delivery_id] = {"manifest": json.loads(body), "parts": {}, "attachments": {}, "status": "open"}
@@ -103,6 +107,7 @@ class FakeReceiver(BaseHTTPRequestHandler):
             "deliveryId": delivery_id,
             "procedureId": "p1",
             "status": delivery["status"],
+            "failure": delivery.get("failure"),
             "missingParts": [i for i in range(1, manifest["counts"]["parts"] + 1) if i not in delivery["parts"]],
             "missingAttachments": [a["id"] for a in manifest["attachments"] if a["id"] not in delivery["attachments"]],
             "progress": None if "processed" not in delivery else {
@@ -132,6 +137,7 @@ class OcxClientTest(unittest.TestCase):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeReceiver)
         self.server.state = {  # type: ignore[attr-defined]
             "deliveries": {}, "keys": {}, "requests": [], "inject": {}, "processing_steps": 0, "stalled": False,
+            "limits": {"maxEntriesPerDelivery": None, "maxEntriesPerPart": None, "maxPartBytes": None, "maxAttachmentBytes": None},
         }
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.client = OcxClient(f"http://127.0.0.1:{self.server.server_port}/ocx/v0", TOKEN, allow_http=True)
@@ -210,6 +216,42 @@ class OcxClientTest(unittest.TestCase):
 
         self.assertEqual(2, delivery.manifest["counts"]["parts"])
         self.assertEqual("done", send(self.client, "p1", delivery, poll_interval=0)["status"])
+
+    def test_part_size_follows_the_limits_of_the_receiver(self) -> None:
+        self.state["limits"]["maxEntriesPerPart"] = 2
+        options = ocx_client.part_options(self.client.capabilities())
+
+        delivery = self.example("statements-with-sections", **options)
+
+        self.assertEqual(2, delivery.manifest["counts"]["parts"])
+
+    def test_refuses_a_delivery_beyond_the_limits_of_the_receiver(self) -> None:
+        self.state["limits"]["maxEntriesPerDelivery"] = 2
+        with self.assertRaisesRegex(RuntimeError, "several deliveries"):
+            send(self.client, "p1", self.example("statements-with-sections"), poll_interval=0)
+
+        self.state["limits"] = {**self.state["limits"], "maxEntriesPerDelivery": None, "maxAttachmentBytes": 1}
+        with self.assertRaisesRegex(RuntimeError, "exceeds the 1 bytes"):
+            send(self.client, "p1", self.example("statements-with-sections"), poll_interval=0)
+        self.assertEqual({}, self.state["deliveries"], "nothing was opened")
+
+    def test_same_key_for_another_delivery_is_explained(self) -> None:
+        self.client.open("p1", self.example("responses-roundtrip").manifest, "used-key")
+
+        with self.assertRaisesRegex(RuntimeError, "new key"):
+            send(self.client, "p1", self.example("statements-with-sections"), idempotency_key="used-key", poll_interval=0)
+
+    def test_summary_names_why_a_delivery_failed(self) -> None:
+        status = send(self.client, "p1", self.example("responses-roundtrip"), poll_interval=0)
+        status = {**status, "status": "failed", "failure": {"code": "stalled", "detail": None}}
+
+        self.assertIn("failed as a whole: stalled", ocx_client.summarize(status))
+
+    def test_rejects_identifiers_that_are_not_lower_case(self) -> None:
+        entry = {"kind": "response", "senderId": str(uuid.uuid4()).upper(), "targetId": str(uuid.uuid4()), "response": "<p>x</p>", "extensions": {}}
+
+        with self.assertRaisesRegex(ValueError, "lower case"):
+            build_delivery([entry], system="test")
 
     def test_retries_on_too_many_requests(self) -> None:
         self.state["inject"][("GET", "capabilities")] = (429, {"Retry-After": "0"})

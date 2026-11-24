@@ -309,7 +309,15 @@ def send(
     _check_capabilities(client.capabilities(), delivery.manifest)
     key = idempotency_key or str(uuid.uuid4())
 
-    status = client.open(procedure_id, delivery.manifest, key)
+    try:
+        status = client.open(procedure_id, delivery.manifest, key)
+    except OcxError as error:
+        if error.status == 409:
+            raise RuntimeError(
+                f"Idempotency-Key {key} belongs to a delivery with other counts, attachments or modules; "
+                "resume with unchanged entries or send with a new key"
+            ) from error
+        raise
     delivery_id = status["deliveryId"]
     print(f"delivery {delivery_id} ({status['status']}), Idempotency-Key {key}", file=sys.stderr)
 
@@ -350,9 +358,8 @@ def _upload_missing(client: OcxClient, delivery_id: str, delivery: Delivery, mis
 
 
 def _find_attachment(delivery: Delivery, attachment_id: str) -> Attachment:
-    for key, attachment in delivery.attachments.items():
-        if key.lower() == attachment_id.lower():
-            return attachment
+    if attachment_id in delivery.attachments:
+        return delivery.attachments[attachment_id]
     raise KeyError(f"receiver asks for attachment {attachment_id}, which is not part of this delivery")
 
 
@@ -363,6 +370,28 @@ def _check_capabilities(capabilities: dict[str, Any], manifest: dict[str, Any]) 
     for module in manifest["modules"]:
         if module["required"] and module["version"] not in supported.get(module["id"], []):
             raise RuntimeError(f"receiver does not support required module {module['id']} {module['version']}")
+    limits = capabilities.get("limits") or {}
+    max_entries = limits.get("maxEntriesPerDelivery")
+    if max_entries is not None and manifest["counts"]["entries"] > max_entries:
+        raise RuntimeError(
+            f"{manifest['counts']['entries']} entries exceed the {max_entries} the receiver accepts per delivery; "
+            "send them as several deliveries, one after the other"
+        )
+    max_attachment = limits.get("maxAttachmentBytes")
+    for attachment in manifest["attachments"]:
+        if max_attachment is not None and attachment["size"] > max_attachment:
+            raise RuntimeError(f"attachment {attachment['id']} exceeds the {max_attachment} bytes the receiver accepts")
+
+
+def part_options(capabilities: dict[str, Any], entries_per_part: int = 1000, max_part_bytes: int = 20 * 1024 * 1024) -> dict[str, int]:
+    """The part size for `build_delivery`, lowered to the limits the receiver states."""
+    limits = capabilities.get("limits") or {}
+    if limits.get("maxEntriesPerPart") is not None:
+        entries_per_part = min(entries_per_part, limits["maxEntriesPerPart"])
+    if limits.get("maxPartBytes") is not None:
+        # leaves room for the envelope around the entries
+        max_part_bytes = min(max_part_bytes, max(1, limits["maxPartBytes"] - 1024))
+    return {"entries_per_part": entries_per_part, "max_part_bytes": max_part_bytes}
 
 
 def _check_entries(entries: list[dict[str, Any]], attachments: dict[str, Attachment]) -> None:
@@ -374,6 +403,9 @@ def _check_entries(entries: list[dict[str, Any]], attachments: dict[str, Attachm
         if sender_id in seen:
             raise ValueError(f"entry {i}: senderId {sender_id} occurs twice")
         seen.add(sender_id)
+        for identifier in (sender_id, entry.get("targetId"), *(ref["id"] for ref in entry.get("attachments") or [])):
+            if isinstance(identifier, str) and identifier != identifier.lower():
+                raise ValueError(f"entry {i}: identifier {identifier} must be lower case")
         for ref in entry.get("attachments") or []:
             if ref["id"] not in attachments:
                 raise ValueError(f"entry {i}: attachment {ref['id']} is not part of the delivery")
@@ -442,6 +474,10 @@ def load_attachments(entries: list[dict[str, Any]], directory: Path | None) -> l
 
 def summarize(status: dict[str, Any]) -> str:
     lines = [f"delivery {status['deliveryId']}: {status['status']}, counts {json.dumps(status['counts'])}"]
+    failure = status.get("failure")
+    if failure:
+        lines.append(f"  failed as a whole: {failure['code']} {failure['detail'] or ''}".rstrip())
+        lines.append("  entries applied before stay applied; send again as a new delivery, they are skipped as already_exists")
     for result in status.get("results", []):
         if result["outcome"] == "failed" or result["warnings"]:
             reason = result["reason"] or ""
@@ -500,7 +536,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "status":
             status = client.get(args.delivery_id)
         else:
-            delivery = _delivery_from_args(args)
+            delivery = _delivery_from_args(args, client.capabilities())
             status = send(
                 client,
                 args.procedure,
@@ -520,8 +556,8 @@ def main(argv: list[str] | None = None) -> int:
     return _exit_code(status) if status["status"] in FINAL_STATUSES else 0
 
 
-def _delivery_from_args(args: argparse.Namespace) -> Delivery:
-    options = {"entries_per_part": args.entries_per_part, "max_part_bytes": args.max_part_bytes}
+def _delivery_from_args(args: argparse.Namespace, capabilities: dict[str, Any]) -> Delivery:
+    options = part_options(capabilities, args.entries_per_part, args.max_part_bytes)
     if args.command == "send":
         data = json.loads(args.entries.read_text(encoding="utf-8"))
         entries = data["entries"] if isinstance(data, dict) else data

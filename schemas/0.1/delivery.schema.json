@@ -5,13 +5,31 @@
   "description": "Returned by every delivery operation except errors. 'progress' is set once the delivery is completed, 'counts' and 'results' are final once processing is done.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["deliveryId", "procedureId", "status", "missingParts", "missingAttachments", "progress", "counts", "results"],
+  "required": ["deliveryId", "procedureId", "status", "failure", "missingParts", "missingAttachments", "progress", "counts", "results"],
   "properties": {
     "deliveryId": { "$ref": "common.schema.json#/$defs/uuid" },
     "procedureId": { "$ref": "common.schema.json#/$defs/text" },
     "status": {
       "enum": ["open", "queued", "processing", "done", "failed", "aborted"],
       "description": "'failed' means the delivery as a whole could not be processed; per-entry failures are reported in 'results' with status 'done'."
+    },
+    "failure": {
+      "description": "Why the delivery as a whole failed; null unless 'status' is 'failed'. After a failure the sender may deliver the same entries again in a new delivery; entries already applied are then skipped as 'already_exists'.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "detail"],
+          "properties": {
+            "code": {
+              "enum": ["no_longer_accepted", "stalled", "internal_error"],
+              "description": "no_longer_accepted: the procedure or the token's access to it changed after the delivery was opened. stalled: processing stopped and was given up by the receiver. internal_error: anything else."
+            },
+            "detail": { "$ref": "common.schema.json#/$defs/nullableText" }
+          }
+        }
+      ]
     },
     "missingParts": {
       "type": "array",

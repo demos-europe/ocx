@@ -1,7 +1,20 @@
 {
-  "ocxVersions": ["0.1"],
-  "modules": [
-    { "id": "tags", "versions": ["0.1"] }
+  "ocxVersions": [
+    "0.1"
   ],
+  "modules": [
+    {
+      "id": "tags",
+      "versions": [
+        "0.1"
+      ]
+    }
+  ],
+  "limits": {
+    "maxEntriesPerDelivery": 50000,
+    "maxEntriesPerPart": 2000,
+    "maxPartBytes": 52428800,
+    "maxAttachmentBytes": 2147483648
+  },
   "extensions": {}
 }

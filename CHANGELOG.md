@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3 (draft)
+
+- Capabilities: `limits` (`maxEntriesPerDelivery`, `maxEntriesPerPart`, `maxPartBytes`, `maxAttachmentBytes`); spec 5: larger volumes go into several deliveries, one after the other.
+- Delivery status: `failure` (`code`, `detail`), `null` unless the delivery failed; spec 5: a receiver gives up a stalled delivery as `failed`, the sender may then deliver again.
+- Warnings are mandatory for receivers (spec 7).
+- UUIDs are lower case (schema pattern), so identifiers compare as plain strings.
+- `Idempotency-Key` with a manifest announcing other counts, attachments or modules is answered with `409`.
+- Python client: follows the receiver's `limits`, prints `failure`, rejects identifiers that are not lower case, explains a `409` on opening.
+- Uploads of one delivery may run in parallel; receivers must record all of them.
+
 ## 0.1.2 (draft)
 
 - Delivery status: `progress` (`processedEntries`, `totalEntries`, `updatedAt`), `null` until the delivery is completed; `counts` and `results` stay final-only.
