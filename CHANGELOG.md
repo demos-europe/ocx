@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 (draft)
 
 - License: specification text under CC BY 4.0; schemas, OpenAPI description, examples, clients and tools under Apache 2.0 (`LICENSES/`, `REUSE.toml`, `NOTICE`).
 
