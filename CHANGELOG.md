@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 (draft)
+
+- Python package `ocx-schemas` (data only, no dependencies, Apache 2.0), installed from the git tag, which is its version: `ocx_schemas.schemas(version)` returns the schemas of a version by `$id`.
+- Archive exclusions move from `composer.json` (`archive.exclude`) to `.gitattributes` (`export-ignore`), which GitHub's archives, the dist Composer downloads, honour as well as `composer archive`.
+
 ## 0.1.4 (draft)
 
 - License: specification text under CC BY 4.0; schemas, OpenAPI description, examples, clients and tools under Apache 2.0 (`LICENSES/`, `REUSE.toml`, `NOTICE`).

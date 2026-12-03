@@ -14,6 +14,7 @@ OCX is a vendor-neutral format and protocol for exchanging statements, sections,
 | [`examples/0.1/`](examples/0.1/) | Synthetic example deliveries |
 | [`tools/check-delivery.mjs`](tools/check-delivery.mjs) | Conformance check for deliveries on disk |
 | [`clients/python/`](clients/python/) | Reference sender in Python (standard library only) |
+| [`python/`](python/) | Python package `ocx-schemas`: the schemas for Python implementations |
 
 ## In short
 
@@ -42,12 +43,22 @@ PHP implementations can require the package (private repository, until publicati
 
 The schemas are then at `vendor/demos-europe/ocx/schemas/0.1/`.
 
+Python implementations can install the package `ocx-schemas` from a tag, which is also its version:
+
+```bash
+uv add git+ssh://git@github.com/demos-europe/ocx.git --tag 0.1.5
+pip install "ocx-schemas @ git+ssh://git@github.com/demos-europe/ocx.git@0.1.5"
+```
+
+`ocx_schemas.schemas("0.1")` returns every schema of that version, parsed, by its `$id`, for the validator of your choice (for `jsonschema`: `referencing.Registry().with_contents(ocx_schemas.schemas("0.1").items())`). The package has no dependencies.
+
 ## Checks
 
 ```bash
 npm install
 npm test          # example deliveries against schemas and cross-document rules, OpenAPI lint
 node tools/check-delivery.mjs path/to/delivery   # check your own delivery folder
+uv run --no-project --no-cache --with . python -m unittest discover -s python/tests   # the Python package ships every schema
 ```
 
 A delivery folder holds `manifest.json`, `entries-<n>.json`, optional `delivery-*.json` status documents and `attachments/<id>/<filename>`.
@@ -57,7 +68,7 @@ A delivery folder holds `manifest.json`, `entries-<n>.json`, optional `delivery-
 | Part | License |
 |---|---|
 | Specification text: `spec/`, this README, `CHANGELOG.md` | [CC BY 4.0](LICENSES/CC-BY-4.0.txt) |
-| `schemas/`, `openapi/`, `examples/`, `clients/`, `tools/` | [Apache 2.0](LICENSES/Apache-2.0.txt) |
+| `schemas/`, `openapi/`, `examples/`, `clients/`, `tools/`, `python/` | [Apache 2.0](LICENSES/Apache-2.0.txt) |
 
 Anyone may implement OCX. The licenses cover copying and adapting the files of this repository. [`REUSE.toml`](REUSE.toml) assigns every file its license.
 
