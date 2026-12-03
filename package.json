@@ -1,6 +1,7 @@
 {
   "name": "ocx",
   "private": true,
+  "license": "Apache-2.0 AND CC-BY-4.0",
   "description": "Open Consultation Exchange: schemas, OpenAPI and conformance checks",
   "type": "module",
   "scripts": {

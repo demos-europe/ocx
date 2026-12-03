@@ -2,7 +2,7 @@
 
 OCX is a vendor-neutral format and protocol for exchanging statements, sections, responses and attachments between the systems involved in consultation and approval procedures: authorities, project sponsors, participation platforms and pre-processing services.
 
-**Status: 0.1 draft, not published.** Versions `0.x` may break compatibility. Licence and governance are decided before 1.0.
+**Status: 0.1 draft, not published.** Versions `0.x` may break compatibility. Governance is decided before 1.0.
 
 ## Contents
 
@@ -51,3 +51,18 @@ node tools/check-delivery.mjs path/to/delivery   # check your own delivery folde
 ```
 
 A delivery folder holds `manifest.json`, `entries-<n>.json`, optional `delivery-*.json` status documents and `attachments/<id>/<filename>`.
+
+## License
+
+| Part | License |
+|---|---|
+| Specification text: `spec/`, this README, `CHANGELOG.md` | [CC BY 4.0](LICENSES/CC-BY-4.0.txt) |
+| `schemas/`, `openapi/`, `examples/`, `clients/`, `tools/` | [Apache 2.0](LICENSES/Apache-2.0.txt) |
+
+Anyone may implement OCX. The licenses cover copying and adapting the files of this repository. [`REUSE.toml`](REUSE.toml) assigns every file its license.
+
+When you copy or adapt the specification text, credit it like this:
+
+> OCX – Open Consultation Exchange, © 2026 DEMOS plan GmbH, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: …
+
+Copies of the schemas, the OpenAPI description or the clients keep the license text and [`NOTICE`](NOTICE), as Apache 2.0 requires.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DEMOS plan GmbH
+# SPDX-License-Identifier: Apache-2.0
 """Tests for ocx_client.py against a minimal in-process receiver. Run: python3 -m unittest -v"""
 
 from __future__ import annotations

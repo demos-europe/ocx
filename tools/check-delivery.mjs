@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: 2026 DEMOS plan GmbH
+// SPDX-License-Identifier: Apache-2.0
 // Checks OCX deliveries on disk: schema validity plus the cross-document rules of spec/ocx.md.
 // Usage: node tools/check-delivery.mjs [<delivery-dir> ...]   (default: every folder below examples/)
 // A delivery dir holds manifest.json, entries-<n>.json, optionally delivery-*.json and attachments/<id>/<file>.

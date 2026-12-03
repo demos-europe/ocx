@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DEMOS plan GmbH
+# SPDX-License-Identifier: Apache-2.0
 """Reference sender for the OCX Intake API 0.1 (Open Consultation Exchange).
 
 Delivers statements, responses and attachments into a procedure of a receiving system:

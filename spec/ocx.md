@@ -185,4 +185,4 @@ Anything else needs a new major version, in particular:
 - Updating statements and sections beyond the response.
 - Reading back procedures available to a token (e.g. to choose a target procedure).
 - Modules: location, archive packages, custom fields, commitments, richer tag catalogues.
-- Licence, governance and the publishing organisation (with 1.0).
+- Governance and the publishing organisation (with 1.0).

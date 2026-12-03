@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DEMOS plan GmbH
+# SPDX-License-Identifier: Apache-2.0
 """Generates a large statement delivery for load tests, derived from examples/0.1/statements-with-sections.
 
 Writes a delivery folder (manifest.json, entries-1.json, attachments/<id>/<file>) that

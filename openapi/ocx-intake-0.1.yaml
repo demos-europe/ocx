@@ -2,6 +2,9 @@ openapi: 3.1.0
 info:
   title: OCX Intake API
   version: "0.1"
+  license:
+    name: Apache License 2.0
+    identifier: Apache-2.0
   summary: Receiving side of the Open Consultation Exchange.
   description: |
     A sending system delivers statements, sections, responses and attachments into an existing

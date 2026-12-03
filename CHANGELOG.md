@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- License: specification text under CC BY 4.0; schemas, OpenAPI description, examples, clients and tools under Apache 2.0 (`LICENSES/`, `REUSE.toml`, `NOTICE`).
+
 ## 0.1.3 (draft)
 
 - Capabilities: `limits` (`maxEntriesPerDelivery`, `maxEntriesPerPart`, `maxPartBytes`, `maxAttachmentBytes`); spec 5: larger volumes go into several deliveries, one after the other.
