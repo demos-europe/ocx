@@ -2,7 +2,7 @@
 
 ## 0.1.5 (draft)
 
-- Python package `ocx-schemas` (data only, no dependencies, Apache 2.0), installed from the git tag, which is its version: `ocx_schemas.schemas(version)` returns the schemas of a version by `$id`.
+- Python package `ocx-schemas` (data only, no dependencies, Apache 2.0), installed from the git tag, which is its version, and never editable: `ocx_schemas.schemas(version)` returns the schemas of a version by `$id`.
 - Archive exclusions move from `composer.json` (`archive.exclude`) to `.gitattributes` (`export-ignore`), which GitHub's archives, the dist Composer downloads, honour as well as `composer archive`.
 
 ## 0.1.4 (draft)

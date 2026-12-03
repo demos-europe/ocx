@@ -50,7 +50,9 @@ uv add git+ssh://git@github.com/demos-europe/ocx.git --tag 0.1.5
 pip install "ocx-schemas @ git+ssh://git@github.com/demos-europe/ocx.git@0.1.5"
 ```
 
-`ocx_schemas.schemas("0.1")` returns every schema of that version, parsed, by its `$id`, for the validator of your choice (for `jsonschema`: `referencing.Registry().with_contents(ocx_schemas.schemas("0.1").items())`). The package has no dependencies.
+Install it from git and without `-e`. A GitHub archive lacks `pyproject.toml` and `python/` (`.gitattributes` keeps Python out of Composer's dist) and the git history the version is read from. An editable install would import the package from `python/`, where `schemas/` is not, so the build refuses it; for a local checkout, a uv path dependency is rebuilt whenever a schema changes (`tool.uv.cache-keys`).
+
+`ocx_schemas.schemas("0.1")` returns every schema of that version, parsed, by its `$id`, for the validator of your choice (for `jsonschema`: `referencing.Registry().with_contents(ocx_schemas.schemas("0.1").items())`), and raises `LookupError` for a version it does not ship. The package has no dependencies.
 
 ## Checks
 
@@ -58,7 +60,7 @@ pip install "ocx-schemas @ git+ssh://git@github.com/demos-europe/ocx.git@0.1.5"
 npm install
 npm test          # example deliveries against schemas and cross-document rules, OpenAPI lint
 node tools/check-delivery.mjs path/to/delivery   # check your own delivery folder
-uv run --no-project --no-cache --with . python -m unittest discover -s python/tests   # the Python package ships every schema
+uv run --no-project --no-cache --with . python -m unittest discover -s python/tests   # the Python package ships every schema, each by an $id of its own
 ```
 
 A delivery folder holds `manifest.json`, `entries-<n>.json`, optional `delivery-*.json` status documents and `attachments/<id>/<filename>`.

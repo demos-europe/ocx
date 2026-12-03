@@ -22,3 +22,14 @@ packages = ["python/ocx_schemas"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "schemas" = "ocx_schemas/schemas"
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "python/hatch_build.py"
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "python/**/*.py" },
+    { file = "schemas/**/*.json" },
+    { git = { commit = true, tags = true } },
+]
