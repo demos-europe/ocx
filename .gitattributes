@@ -1,0 +1,8 @@
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/tools export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/redocly.yaml export-ignore
+/pyproject.toml export-ignore
+/python export-ignore

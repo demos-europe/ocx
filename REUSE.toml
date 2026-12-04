@@ -10,6 +10,6 @@ SPDX-License-Identifier = "CC-BY-4.0"
 
 # Machine-readable parts of the specification, reference implementation and tooling
 [[annotations]]
-path = ["schemas/**", "openapi/**", "examples/**", "clients/**", "tools/**", "composer.json", "package.json", "package-lock.json", "redocly.yaml", ".gitignore", "REUSE.toml", "NOTICE"]
+path = ["schemas/**", "openapi/**", "examples/**", "clients/**", "tools/**", "python/**", "composer.json", "package.json", "package-lock.json", "pyproject.toml", "redocly.yaml", ".gitattributes", ".gitignore", "REUSE.toml", "NOTICE"]
 SPDX-FileCopyrightText = "2026 DEMOS plan GmbH"
 SPDX-License-Identifier = "Apache-2.0"

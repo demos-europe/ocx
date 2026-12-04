@@ -3,6 +3,6 @@ Copyright 2026 DEMOS plan GmbH
 
 The specification text (spec/, README.md, CHANGELOG.md) is licensed under
 Creative Commons Attribution 4.0 International (CC BY 4.0).
-Schemas, OpenAPI description, examples, reference clients and tools are
-licensed under the Apache License, Version 2.0.
+Schemas, OpenAPI description, examples, reference clients, tools and the
+Python package are licensed under the Apache License, Version 2.0.
 See LICENSES/ for the full texts.
