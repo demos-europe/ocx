@@ -44,7 +44,12 @@ class FakeReceiver(BaseHTTPRequestHandler):
         state = self.server.state  # type: ignore[attr-defined]
         state["requests"].append((method, self.path))
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
+        state["auth"].append((self.headers.get("Authorization"), self.headers.get("OCX-Token")))
+        token = self.headers.get("OCX-Token")
+        if token is None:
+            authorization = self.headers.get("Authorization") or ""
+            token = authorization[7:] if authorization.startswith("Bearer ") else None
+        if token != TOKEN:
             return self._send(401, {"type": "about:blank", "title": "Unauthorized", "status": 401})
         injected = state["inject"].pop((method, self.path.split("/")[-1]), None) or state["inject"].pop((method, self.path), None)
         if injected:
@@ -138,7 +143,7 @@ class OcxClientTest(unittest.TestCase):
     def setUp(self) -> None:
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeReceiver)
         self.server.state = {  # type: ignore[attr-defined]
-            "deliveries": {}, "keys": {}, "requests": [], "inject": {}, "processing_steps": 0, "stalled": False,
+            "deliveries": {}, "keys": {}, "requests": [], "auth": [], "inject": {}, "processing_steps": 0, "stalled": False,
             "limits": {"maxEntriesPerDelivery": None, "maxEntriesPerPart": None, "maxPartBytes": None, "maxAttachmentBytes": None},
         }
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -286,6 +291,29 @@ class OcxClientTest(unittest.TestCase):
             client.capabilities()
         self.assertEqual(401, raised.exception.status)
         self.assertEqual("Unauthorized", raised.exception.problem["title"])
+
+    def test_sends_bearer_token_by_default(self) -> None:
+        self.client.capabilities()
+        self.assertEqual([(f"Bearer {TOKEN}", None)], self.server.state["auth"])  # type: ignore[attr-defined]
+
+    def test_sends_token_as_ocx_token_header(self) -> None:
+        client = OcxClient(self.client.base_url, TOKEN, allow_http=True, token_header="ocx-token")
+
+        client.capabilities()
+        self.assertEqual([(None, TOKEN)], self.server.state["auth"])  # type: ignore[attr-defined]
+
+    def test_basic_auth_for_an_intermediary_moves_the_token_to_ocx_token(self) -> None:
+        client = OcxClient(self.client.base_url, TOKEN, allow_http=True, basic_auth="proxy:secret")
+
+        client.capabilities()
+        basic = "Basic " + base64.b64encode(b"proxy:secret").decode("ascii")
+        self.assertEqual([(basic, TOKEN)], self.server.state["auth"])  # type: ignore[attr-defined]
+
+    def test_refuses_unknown_token_header_and_malformed_basic_auth(self) -> None:
+        with self.assertRaises(ValueError):
+            OcxClient(self.client.base_url, TOKEN, allow_http=True, token_header="x-token")
+        with self.assertRaises(ValueError):
+            OcxClient(self.client.base_url, TOKEN, allow_http=True, basic_auth="no-colon")
 
     def test_rejects_duplicate_sender_ids_and_unreferenced_attachments(self) -> None:
         entry = {"kind": "response", "senderId": str(uuid.uuid4()), "targetId": str(uuid.uuid4()), "response": "<p>x</p>", "extensions": {}}

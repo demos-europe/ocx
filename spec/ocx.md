@@ -44,6 +44,7 @@ Properties of type `html` contain an HTML fragment limited to:
 ## 4. Roles and security
 
 - The receiving system issues a bearer token to the sending organisation. A token gives access to the procedures of that organisation only. How tokens are issued is up to the receiver.
+- The sender sends the token as `Authorization: Bearer <token>` or as `OCX-Token: <token>`. Receivers MUST accept both. When `OCX-Token` is present, receivers MUST use it and ignore `Authorization`, which then belongs to an intermediary (e.g. a proxy with HTTP Basic authentication in front of a test system). Senders SHOULD use `Authorization` unless such an intermediary requires it.
 - Requests for procedures or deliveries outside the token's scope MUST be answered with `404`, indistinguishable from "does not exist".
 - Transport is HTTPS only.
 - Deliveries usually contain personal data (`containsPersonalData`). Receivers SHOULD NOT write request bodies to logs. `detail` texts in results MUST NOT contain statement content.

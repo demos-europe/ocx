@@ -46,6 +46,7 @@ from typing import Any, BinaryIO, Iterable, Mapping
 OCX_VERSION = "0.1"
 MODULE_VERSIONS = {"tags": "0.1"}
 USER_AGENT = "ocx-python-client/0.1"
+TOKEN_HEADERS = ("authorization", "ocx-token")
 
 FINAL_STATUSES = ("done", "failed", "aborted")
 RETRY_STATUSES = (429, 502, 503, 504)
@@ -122,14 +123,29 @@ class OcxClient:
         timeout: float = 120,
         max_retries: int = 6,
         allow_http: bool = False,
+        token_header: str = "authorization",
+        basic_auth: str | None = None,
     ) -> None:
         scheme = urllib.parse.urlsplit(base_url).scheme
         if scheme != "https" and not (allow_http and scheme == "http"):
             raise ValueError("OCX requires HTTPS; pass allow_http=True only for local development")
         if not token:
             raise ValueError("token is empty")
+        if token_header not in TOKEN_HEADERS:
+            raise ValueError(f"token_header must be one of {', '.join(TOKEN_HEADERS)}")
         self.base_url = base_url.rstrip("/")
-        self._token = token
+        # An intermediary's Basic authentication occupies Authorization, so the token moves to OCX-Token.
+        if basic_auth is not None:
+            if ":" not in basic_auth:
+                raise ValueError("basic_auth must be 'user:password'")
+            self._auth_headers = {
+                "Authorization": "Basic " + base64.b64encode(basic_auth.encode()).decode("ascii"),
+                "OCX-Token": token,
+            }
+        elif token_header == "ocx-token":
+            self._auth_headers = {"OCX-Token": token}
+        else:
+            self._auth_headers = {"Authorization": f"Bearer {token}"}
         self.timeout = timeout
         self.max_retries = max_retries
         self._opener = urllib.request.build_opener(_NoRedirect)
@@ -208,7 +224,7 @@ class OcxClient:
         headers: dict[str, str] | None = None,
     ) -> tuple[int, dict[str, Any], Mapping[str, str]]:
         all_headers = {
-            "Authorization": f"Bearer {self._token}",
+            **self._auth_headers,
             "Accept": "application/json, application/problem+json",
             "User-Agent": USER_AGENT,
             **({"Content-Type": "application/json"} if isinstance(body, bytes) else {}),
@@ -496,6 +512,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--base-url", required=True, help="e.g. https://receiver.example/ocx/v0")
     parser.add_argument("--token-env", default="OCX_TOKEN", help="environment variable holding the token")
+    parser.add_argument("--token-header", choices=TOKEN_HEADERS, default="authorization",
+                        help="send the token as 'Authorization: Bearer' (default) or as 'OCX-Token'")
+    parser.add_argument("--basic-auth-env", help="environment variable holding user:password for an intermediary "
+                        "with HTTP Basic authentication; the token is then sent as OCX-Token")
     parser.add_argument("--allow-http", action="store_true", help="permit plain HTTP (local development only)")
     parser.add_argument("--json", action="store_true", help="print the final status as JSON")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -526,9 +546,15 @@ def main(argv: list[str] | None = None) -> int:
     token = os.environ.get(args.token_env, "")
     if not token:
         parser.error(f"set the token in the environment variable {args.token_env}")
+    basic_auth = None
+    if args.basic_auth_env:
+        basic_auth = os.environ.get(args.basic_auth_env, "")
+        if not basic_auth:
+            parser.error(f"set user:password in the environment variable {args.basic_auth_env}")
 
     try:
-        client = OcxClient(args.base_url, token, allow_http=args.allow_http)
+        client = OcxClient(args.base_url, token, allow_http=args.allow_http,
+                           token_header=args.token_header, basic_auth=basic_auth)
         if args.command == "capabilities":
             print(json.dumps(client.capabilities(), indent=2))
             return 0

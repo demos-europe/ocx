@@ -21,6 +21,10 @@ python3 ocx_client.py --base-url $BASE send-example ../../examples/0.1/statement
 
 python3 ocx_client.py --base-url $BASE status <deliveryId>
 python3 ocx_client.py --base-url $BASE abort <deliveryId>
+
+# receiver behind a proxy with HTTP Basic authentication: the token moves to the OCX-Token header
+export PROXY_AUTH=user:password
+python3 ocx_client.py --base-url $BASE --basic-auth-env PROXY_AUTH capabilities
 ```
 
 `send` prints the final counts and every failed entry with its reason; `--json` prints the complete status. Exit codes: `0` all entries succeeded, `2` finished with failed entries (or the delivery failed), `1` any other error.
@@ -47,6 +51,7 @@ for result in status["results"]:
 - **Resuming:** run `send` again with the same `--idempotency-key` and unchanged entries. The receiver returns the same delivery and the client uploads only what is still missing. A key that belongs to a delivery with other counts, attachments or modules is refused (`409`).
 - **Failed deliveries:** prints `failure.code` and `detail`. Entries applied before the failure stay applied; sending again as a new delivery skips them as `already_exists`.
 - Checks before sending: unique `senderId`, every attachment referenced by an entry, every referenced attachment present, identifiers in lower case.
+- Sends the token as `Authorization: Bearer` by default, as `OCX-Token` with `--token-header ocx-token` or whenever `--basic-auth-env` is given (spec section 4).
 - Does not follow redirects (they would carry the token elsewhere) and refuses plain HTTP unless `--allow-http` is given for local development.
 - Does not validate entries against the JSON Schemas; the receiver does and answers `422` with `violations`, which the command line prints. For a local check use `tools/check-delivery.mjs`.
 

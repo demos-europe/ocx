@@ -27,6 +27,7 @@ servers:
         default: ocx/v0
 security:
   - bearerAuth: []
+  - ocxToken: []
 tags:
   - name: Delivery
     description: Open, fill, complete and inspect a delivery.
@@ -225,6 +226,11 @@ components:
       type: http
       scheme: bearer
       description: Token issued by the operator of the receiving system. It identifies the sending organisation and limits access to that organisation's procedures.
+    ocxToken:
+      type: apiKey
+      in: header
+      name: OCX-Token
+      description: The same token as bearerAuth, for when an intermediary uses the Authorization header itself. Takes precedence over Authorization.
   parameters:
     procedureId:
       name: procedureId
