@@ -2,7 +2,7 @@
 
 OCX is a vendor-neutral format and protocol for exchanging statements, sections, responses and attachments between the systems involved in consultation and approval procedures: authorities, project sponsors, participation platforms and pre-processing services.
 
-**Status: 0.1 draft, not published.** Versions `0.x` may break compatibility. Governance is decided before 1.0.
+**Status: 0.1 draft.** Versions `0.x` may break compatibility. Governance is decided before 1.0.
 
 ## Contents
 
@@ -34,10 +34,10 @@ All example data is synthetic.
 
 ## Using the schemas
 
-PHP implementations can require the package (private repository, until publication):
+PHP implementations can require the package from this repository:
 
 ```json
-"repositories": [{ "type": "vcs", "url": "git@github.com:demos-europe/ocx.git" }],
+"repositories": [{ "type": "vcs", "url": "https://github.com/demos-europe/ocx" }],
 "require": { "demos-europe/ocx": "0.1.*" }
 ```
 
