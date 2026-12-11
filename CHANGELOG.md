@@ -1,11 +1,11 @@
 # Changelog
 
-## 0.1.6 (draft)
+## UNRELEASED
 
 - Token header `OCX-Token` as an alternative to `Authorization: Bearer` (spec 4, security scheme `ocxToken`): receivers accept both and prefer `OCX-Token`, so a sender can pass an intermediary that uses `Authorization` itself, such as HTTP Basic authentication in front of a test system.
 - Python client: `--token-header ocx-token` and `--basic-auth-env` (credentials for such an intermediary, read from the environment).
 
-## 0.1.5 (draft)
+## 0.1.5
 
 - Python package `ocx-schemas` (data only, no dependencies, Apache 2.0), installed from the git tag, which is its version, and never editable: `ocx_schemas.schemas(version)` returns the schemas of a version by `$id`.
 - Archive exclusions move from `composer.json` (`archive.exclude`) to `.gitattributes` (`export-ignore`), which GitHub's archives, the dist Composer downloads, honour as well as `composer archive`.
